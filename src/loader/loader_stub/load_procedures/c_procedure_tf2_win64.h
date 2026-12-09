@@ -161,7 +161,7 @@ public:
 
       // Required for unlocking the view for TF_COND_HALLOWEEN_KART.
       // "CTFInput::ApplyMouse" Found by using the convar "tf_halloween_kart_cam_follow"
-      add_signature(HASH("ctfinput_applymouse_retaddr1"), SIG("\x84\xC0\x74\x00\xF3\x0F\x10\x9B"));
+      add_signature(HASH("ctfinput_applymouse_retaddr1"), SIG("\x84\xC0\x0F\x84\x00\x00\x00\x00\xF3\x0F\x10\xA3"));
 
       // check CTFWearable::ShouldDraw() we're checking returnaddress of InCond( pOwner == C_TFPlayer::GetLocalTFPlayer() && pOwner->m_Shared.InCond( TF_COND_ZOOMED ) )
       add_signature(HASH("ctfwearable_shoulddraw_retaddr1"), SIG("\x84\xC0\x0F\x85\x00\x00\x00\x00\x41\xBF"));
@@ -231,8 +231,8 @@ public:
       add_signature(HASH("update_player_avatar_get_player_info_retaddr2"), SIG("\x84\xC0\x0F\x84\x00\x00\x00\x00\x83\x7C\x24\x00\x00\x0F\x84\x00\x00\x00\x00\x48\x89\xAC\x24"), false);
       
       // set_abs_origin SIG IS UPDATED FOR 64BIT!!!
-      add_signature(HASH("set_abs_origin"), SIG("\x48\x89\x5C\x24\x00\x57\x48\x83\xEC\x00\x48\x8B\xFA\x48\x8B\xD9\xE8\x00\x00\x00\x00\xF3\x0F\x10\x83\x00\x00\x00\x00\x0F\x2E\x07"), false);
-      add_signature(HASH("set_abs_angles"), SIG("\x48\x89\x5C\x24\x00\x57\x48\x81\xEC\x00\x00\x00\x00\x48\x8B\xFA\x48\x8B\xD9\xE8\x00\x00\x00\x00\xF3\x0F\x10\x83"), false);
+      add_signature(HASH("set_abs_origin"), SIG("\x48\x89\x5C\x24\x00\x57\x48\x83\xEC\x00\x48\x8B\xFA\x48\x8B\xD9\xE8\x00\x00\x00\x00\xF3\x0F\x10\x07"), false);
+      add_signature(HASH("set_abs_angles"), SIG("\x48\x89\x5C\x24\x00\x57\x48\x81\xEC\x00\x00\x00\x00\x48\x8B\xFA\x48\x8B\xD9\xE8\x00\x00\x00\x00\xF3\x0F\x10\x07"), false);
 
       // Search for "mult_bullets_per_shot"
       add_signature(HASH("attrib_hook_value_float"), SIG("\x4C\x8B\xDC\x49\x89\x5B\x00\x49\x89\x6B\x00\x56\x57\x41\x54\x41\x56\x41\x57\x48\x83\xEC\x00\x48\x8B\x3D\x00\x00\x00\x00\x4C\x8D\x35"), false);
@@ -669,7 +669,7 @@ public:
       // compare to CPredictionCopy::CopyFields
       // !@! add_hook(HASH("prediction_copy_int_hook"), SIG("\x55\x8B\xEC\x80\x79\x2C\x00\x74\x1B\x83\x7D\x08\x01\x74\x15\x8B\x45\x14\xC1\xE0\x02"), false);
 
-      add_hook(HASH("can_fire_random_critical_shot_hook"), SIG("\xF3\x0F\x58\x0D\x00\x00\x00\x00\x0F\x2F\x89"), false);
+      add_hook(HASH("can_fire_random_critical_shot_hook"), SIG("\xF3\x0F\x58\x0D\x00\x00\x00\x00\xF3\x0F\x10\x81"), false);
 
       add_hook(HASH("is_allowed_to_withdraw_from_crit_bucket_hook"), SIG("\x40\x53\x48\x83\xEC\x00\xFF\x81"), false);
 
