@@ -49,7 +49,7 @@ public:
 
 
     // Create the buffer name
-    std::string buffer_name = utils::format(XOR("Global\\%X"), HASH_RT(global->up.username));
+    std::string buffer_name = utils::format(XOR("Local\\%X"), HASH_RT(global->up.username));
 
     // 1. map the stub data into pagefile
     DBG("[!] Creating file mapping\n");
