@@ -21,7 +21,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../build_commander.cmake)
 add_cxx_lib("-lgdi32")
 
 add_cxx_lib("-lwinmm")
-add_cxx_lib("-lstdc++") # GCC 16 needs these symbols; the stub preloads libstdc++-6.dll before resolving imports
+add_cxx_lib("-lstdc++") # shared: the stub preloads libstdc++-6.dll before resolving imports
 
 add_macro("TF2_CHEAT")
 
