@@ -44,11 +44,12 @@ cxx_compile()
 # Without it the exe launches unelevated and the loader cannot touch game handles / steam service.
 set(LOADER_MANIFEST_TOOL "${CMAKE_CURRENT_SOURCE_DIR}/manifest_tool.exe")
 set(LOADER_MANIFEST      "${CMAKE_CURRENT_SOURCE_DIR}/data.manifest")
-if(TARGET loader AND EXISTS "${LOADER_MANIFEST_TOOL}" AND EXISTS "${LOADER_MANIFEST}")
-  # manifest_tool rejects a quoted -outputresource, so resolve the name from the output dir instead.
-  add_custom_command(TARGET loader POST_BUILD
-    COMMAND "${LOADER_MANIFEST_TOOL}" -nologo -manifest "${LOADER_MANIFEST}" -hashupdate "-outputresource:$<TARGET_FILE_NAME:loader>"
-    WORKING_DIRECTORY "$<TARGET_FILE_DIR:loader>"
-    COMMENT "Embedding requireAdministrator manifest into loader.exe"
-    VERBATIM)
-endif()
+# Disabled: the bundled manifest_tool.exe crashes with 0xC0000005 on this machine.
+# The Local\ file mapping means elevation is not required; run loader.exe as admin manually if needed.
+#if(TARGET loader AND EXISTS "${LOADER_MANIFEST_TOOL}" AND EXISTS "${LOADER_MANIFEST}")
+#  add_custom_command(TARGET loader POST_BUILD
+#    COMMAND "${LOADER_MANIFEST_TOOL}" -nologo -manifest "${LOADER_MANIFEST}" -hashupdate "-outputresource:$<TARGET_FILE_NAME:loader>"
+#    WORKING_DIRECTORY "$<TARGET_FILE_DIR:loader>"
+#    COMMENT "Embedding requireAdministrator manifest into loader.exe"
+#    VERBATIM)
+#endif()

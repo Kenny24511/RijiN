@@ -189,7 +189,7 @@ public:
       add_signature(HASH("ctfplayershared_removecond"), SIG("\x40\x56\x57\x41\x56\x48\x83\xEC\x00\x45\x0F\xB6\xF0"), false);
 
       // Look for "sprites/physbeam.vmt" scroll down to bottom of function that should be the address.
-      add_signature(HASH("view_render_beams_interface"), SIG("\x48\x8B\x0D\x00\x00\x00\x00\xF3\x0F\x11\x45\x00\xF3\x0F\x10\x43"), true);
+      add_signature(HASH("view_render_beams_interface"), SIG("\x48\x8B\x0D\x00\x00\x00\x00\x48\x8B\xD3\x48\x8B\x01\xFF\x50\x00\x0F\xB7\x93"), true);
 
       // ClientModeTFNormal::ShouldDrawViewModel
       // Can find this function by using "r_drawviewmodel" get the return address of the InCond function.
@@ -613,7 +613,8 @@ public:
       add_hook(HASH("cviewrender_setscreenoverlaymaterial_hook"), SIG("\x48\x89\x5C\x24\x00\x57\x48\x83\xEC\x00\x48\x8B\xF9\x48\x8B\xDA\x48\x8B\x09\x48\x3B\xCA"), false);
 
       // search for "tf_playergib_maxspeed" the convar.
-      add_hook(HASH("ctfplayer_createplayergibs_hook"), SIG("\x40\x55\x53\x56\x57\x48\x8D\x6C\x24\x00\x48\x81\xEC\x00\x00\x00\x00\x83\xB9"), false);
+      // TODO: re-find for the new TF2 build (gib removal disabled until then)
+      // add_hook(HASH("ctfplayer_createplayergibs_hook"), SIG("\x40\x55\x53\x56\x57\x48\x8D\x6C\x24\x00\x48\x81\xEC\x00\x00\x00\x00\x83\xB9"), false);
 
       // search for C_BaseAnimating::SetupBones and sig the function it is in.
       add_hook(HASH("base_animating_setupbones_hook"), SIG("\x48\x8B\xC4\x44\x89\x40\x00\x48\x89\x50\x00\x55\x53"), false);
@@ -677,7 +678,7 @@ public:
 
       add_hook(HASH("is_allowed_to_withdraw_from_crit_bucket_hook"), SIG("\x40\x53\x48\x83\xEC\x00\xFF\x81"), false);
 
-      add_hook(HASH("add_to_crit_bucket_hook"), SIG("\x48\x8B\x05\x00\x00\x00\x00\xF3\x0F\x10\x81\x00\x00\x00\x00\xF3\x0F\x10\x50\x00\x0F\x2F\xC2\x73"), false);
+      add_hook(HASH("add_to_crit_bucket_hook"), SIG("\x48\x8B\x05\x00\x00\x00\x00\xF3\x0F\x10\x81\x00\x00\x00\x00\xF3\x0F\x10\x50\x00\x0F\x2F\xC2\x76"), false);
 
       // Search for "Saxxy.TurnGold" and sig the function it is in.
       add_hook(HASH("ctfragdoll_create_ragdoll_hook"), SIG("\x48\x89\x4C\x24\x00\x55\x53\x56\x57\x48\x8D\xAC\x24\x00\x00\x00\x00\xB8\x00\x00\x00\x00\xE8\x00\x00\x00\x00\x48\x2B\xE0\x8B\x91"), false);
@@ -722,7 +723,8 @@ public:
       */
 
       // Search for "cl_bobup" or "cl_bobcycle"
-      add_hook(HASH("calc_viewmodel_bob_hook"), SIG("\x40\x53\x48\x81\xEC\x00\x00\x00\x00\x0F\x29\xB4\x24"), false);
+      // TODO: re-find for the new TF2 build (viewmodel bob disabled until then)
+      // add_hook(HASH("calc_viewmodel_bob_hook"), SIG("\x40\x53\x48\x81\xEC\x00\x00\x00\x00\x0F\x29\xB4\x24"), false);
 
       // Can be found by using the cvar "tf_weapon_criticals_bucket_default" it's the cbasecombatweapon constructor.
       add_hook(HASH("cbase_combat_weapon_hook"), SIG("\x48\x89\x5C\x24\x00\x57\x48\x83\xEC\x00\x48\x8B\xD9\xE8\x00\x00\x00\x00\x33\xFF\xC7\x83"), false);

@@ -16,6 +16,8 @@ set(BUILD_FLAG_HDE_DISASM   ON)
 # include build commander
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../build_commander.cmake)
 
+add_cxx_lib("-lstdc++") # required by GCC 16 (older GCC inlined these)
+
 add_macro("NEED_SIG_SCANNER")
 add_macro("VAC_BYPASS_MODULE")
 add_macro("GEN_INTERNAL")

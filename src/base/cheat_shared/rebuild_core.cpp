@@ -185,7 +185,7 @@ i32 atexit( atexit_func func ) {
   return 0;
 }
 
-ALWAYSINLINE void* memchr(const void *s, int c, size_t n){
+ALWAYSINLINE const void* memchr(const void *s, int c, size_t n){
   size_t    i;
   char    *string;
 
@@ -223,7 +223,7 @@ ALWAYSINLINE int memcmp (const void* str1, const void* str2, size_t count){
   return 0;
 }
 
-ALWAYSINLINE char* strstr(const char *s1, const char *s2)
+ALWAYSINLINE char* rijin_strstr(const char *s1, const char *s2)
 {
   const size_t len = strlen (s2);
   while (*s1)
