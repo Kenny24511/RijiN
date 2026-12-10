@@ -1379,8 +1379,8 @@ bool c_inject::run(){
 
     // GCC 16 builds link libstdc++-6.dll; preload it into the game process so the
     // loader can resolve the cheat's imports before injection continues.
-    if(I(LoadLibraryA)("D:\\msys64\\mingw64\\bin\\libstdc++-6.dll") == nullptr)
-      I(LoadLibraryA)("libstdc++-6.dll");
+    if(I(LoadLibraryW)(L"D:\\msys64\\mingw64\\bin\\libstdc++-6.dll") == nullptr)
+      I(LoadLibraryW)(L"libstdc++-6.dll");
 
     if(!resolve_required_imports(cheat_info)){
       DBG("[-] failed to resolve required imports\n");
