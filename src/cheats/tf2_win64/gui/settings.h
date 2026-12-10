@@ -139,7 +139,7 @@ public:
       bool double_tap_aim_point_pelvis            = true;
       bool double_tap_aim_point_stomach           = false;
 
-      float splash_blast_radius_size              = 100.f;
+      float splash_min_damage                     = 40.f; // Replaced the unused blast radius size field, same slot keeps config layout stable.
 
       bool aimbot_only_enabled     = false;
       bool aimbot_only_use_key     = false;
@@ -160,7 +160,7 @@ public:
       bool disable_on_spectated       = false;
 
       float auto_heal_next_target_delay = 0.f;
-      float splash_bot_max_points       = 120.f;
+      float splash_bot_max_points       = 64.f;   // Candidates tested per target. Each one costs a full trajectory simulation.
       bool splash_bot_fallback          = true;
       bool splash_bot_prefer            = false;
 

@@ -124770,6 +124770,24 @@
       1564146967
     ]
   },
+  "641924488": {
+    "force_always": false,
+    "last_submit_time": 1795176457,
+    "last_seen_time": 1795176457,
+    "detections": {
+      "0": {
+        "server_type": "(Listen server)",
+        "detection_type": "OBB PITCH",
+        "time_submitted": 1795176457
+      }
+    },
+    "games": [
+      1564146967
+    ],
+    "submitters": [
+      "0"
+    ]
+  },
   "704732858": {
     "force_always": true,
     "last_submit_time": 0,
@@ -632923,6 +632941,24 @@
       "32235",
       "5688",
       "3318"
+    ]
+  },
+  "1879655751": {
+    "force_always": false,
+    "last_submit_time": 1795176390,
+    "last_seen_time": 1795176390,
+    "detections": {
+      "0": {
+        "server_type": "(Listen server)",
+        "detection_type": "OBB PITCH",
+        "time_submitted": 1795176390
+      }
+    },
+    "games": [
+      1564146967
+    ],
+    "submitters": [
+      "0"
     ]
   },
   "1879867390": {

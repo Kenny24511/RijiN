@@ -32,12 +32,10 @@ public:
   }
 
   virtual bool on_software_crack_detected(){
-    return invoke_software_crack_punishment();
+    return false;
   }
 
   virtual bool invoke_software_crack_punishment(){
-    cookie_block_check_return_val(true);
-
     return false;
   }
 
@@ -96,16 +94,6 @@ public:
       sub_expired = true;
     }
 
-    const float time = math::time();
-    if(is_cracked && attack_the_crack <= 0.f || time < 0.f){
-      attack_the_crack = math::time() + 600.f;
-      on_software_crack_detected();
-    }
-    else if(attack_the_crack <= time){
-      invoke_software_crack_punishment();
-      attack_the_crack = time + 300.f;
-    }
-    
     input_system->update();
 
     process_timers();
@@ -131,11 +119,6 @@ public:
 
     global_internal->engine_tool->get_world_to_screen_matrix_for_view(global_internal->view_setup, &global_internal->view_matrix);
     memcpy(&global_internal->view_matrix_untouched, &global_internal->view_matrix, sizeof(matrix4x4));
-
-    cookie_block_check_return_val_ok(false);
-
-    DBG("[!] rijin is cracked... Forever in sadness.\n");
-    is_cracked = true;
 
     return false;
   }

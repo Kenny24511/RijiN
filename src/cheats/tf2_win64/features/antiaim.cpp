@@ -76,6 +76,10 @@ void c_antiaim::setup_antiaims(){
   if(!config->hvh.antiaim)
     return;
 
+  // The rocket jumper needs the real view angles on the tick it fires and jumps.
+  if(auto_rocket_jumper->is_performing_jump)
+    return;
+
   if(!should_antiaim())
     return;
 

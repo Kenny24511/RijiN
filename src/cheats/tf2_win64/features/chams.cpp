@@ -130,6 +130,9 @@ bool c_chams::override_cloak_effective(c_base_player* player){
 
 // Do not bother calling the original.
 EXPORT bool __fastcall do_post_screen_space_effects_hook(void* rcx, s_view_setup* setup){
+  if(!gen_internal->loaded || global == nullptr || global->material_system == nullptr || global->render_view == nullptr)
+    return false;
+
   c_render_context* rc = global->material_system->get_render_context();
   if(rc == nullptr)
     return false;
@@ -164,6 +167,15 @@ EXPORT bool __fastcall do_post_screen_space_effects_hook(void* rcx, s_view_setup
 }
 
 EXPORT CFLAG_Ofast void __fastcall draw_model_execute_hook(void* rcx, void* state, s_model_render_data* info, matrix3x4* custom_bone_to_world){
+  if(!gen_internal->loaded || global == nullptr || global->entity_list == nullptr || global->draw_model_execute_hook_trp == nullptr){
+    void* trp = (global != nullptr && global->draw_model_execute_hook_trp != nullptr)
+      ? global->draw_model_execute_hook_trp
+      : (void*)gen_internal->get_pkg(HASH("draw_model_execute_hook"));
+    if(trp != nullptr)
+      utils::call_fastcall64<void, void*, s_model_render_data*, matrix3x4*>(gen_internal->decrypt_asset(trp), rcx, state, info, custom_bone_to_world);
+    return;
+  }
+
   if(info != nullptr && info->entity_index > 0 && !render_cam->is_rendering_view){
     c_base_player* entity = global->entity_list->get_entity(info->entity_index);
 
@@ -245,6 +257,15 @@ EXPORT CFLAG_Ofast void __fastcall draw_model_execute_hook(void* rcx, void* stat
 EXPORT CFLAG_Ofast void __fastcall studio_render_context_drawmodel_hook(c_studio_render_context* studio_render_context, void* results, s_draw_model_info* info, matrix3x4* bone_to_world, float* flex_weights, float* flex_delayed_weights, vec3* origin, i32 flags){
   assert(studio_render_context != nullptr);
   assert(info != nullptr);
+
+  if(!gen_internal->loaded || global == nullptr || global->studio_render_context_drawmodel_hook_trp == nullptr){
+    void* trp = (global != nullptr && global->studio_render_context_drawmodel_hook_trp != nullptr)
+      ? global->studio_render_context_drawmodel_hook_trp
+      : (void*)gen_internal->get_pkg(HASH("studio_render_context_drawmodel_hook"));
+    if(trp != nullptr)
+      utils::call_fastcall64<void, void*, s_draw_model_info*, matrix3x4*, float*, float*, vec3*, i32>(gen_internal->decrypt_asset(trp), studio_render_context, results, info, bone_to_world, flex_weights, flex_delayed_weights, origin, flags);
+    return;
+  }
 
   // sanity checks, but most importantly there is a issue with drawmodel causing crashes
   // because the game renders a special sort of prop that seems to mostly be grass related and we need to make sure that we dont run our drawmodel hook when the return address is that function

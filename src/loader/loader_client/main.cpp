@@ -146,11 +146,99 @@ static void render_frame(){
   render->frametime_stop(start, target_fps);
 }
 
+static PROCESS_INFORMATION local_server_pi = {};
+
+static void stop_embedded_server(){
+  if(local_server_pi.hProcess != NULL){
+    TerminateProcess(local_server_pi.hProcess, 0);
+    CloseHandle(local_server_pi.hProcess);
+    CloseHandle(local_server_pi.hThread);
+    local_server_pi.hProcess = NULL;
+    local_server_pi.hThread = NULL;
+  }
+}
+
+// Everything we inject (stub, vac bypass, cheat images, dxgidmp) ships next to loader.exe.
+// Publish that folder so the embedded server resolves files there instead of its own source tree.
+static void export_content_dir(){
+  char exe_dir[MAX_PATH] = {0};
+  if(I(GetModuleFileNameA)(NULL, exe_dir, MAX_PATH) == 0)
+    return;
+
+  char* last_slash = strrchr(exe_dir, '\\');
+  if(last_slash == nullptr)
+    return;
+
+  *last_slash = 0;
+
+  I(SetEnvironmentVariableA)(XOR("RIJIN_CONTENT_DIR"), exe_dir);
+}
+
+static void launch_embedded_server(){
+  if(server->get_serverinfo() != nullptr)
+    return;
+
+  DBG("[!] Local server not running, launching embedded server...\n");
+
+  char exe_dir[MAX_PATH] = {0};
+  if(I(GetModuleFileNameA)(NULL, exe_dir, MAX_PATH) != 0){
+    char* last_slash = strrchr(exe_dir, '\\');
+    if(last_slash) *last_slash = 0;
+  }
+
+  char codebase[MAX_PATH] = {0};
+  if(GetEnvironmentVariableA("CODEBASE_MAIN", codebase, MAX_PATH) == 0){
+    char test_path[MAX_PATH];
+    wsprintfA(test_path, "%s\\..\\..\\src\\loader\\loader_server\\config.json", exe_dir);
+    if(GetFileAttributesA(test_path) != INVALID_FILE_ATTRIBUTES){
+      wsprintfA(codebase, "%s\\..\\..", exe_dir);
+    }
+    else{
+      GetCurrentDirectoryA(MAX_PATH, codebase);
+    }
+  }
+
+  char server_dir[MAX_PATH];
+  wsprintfA(server_dir, "%s\\src\\loader\\loader_server", codebase);
+
+  SetEnvironmentVariableA("CODEBASE_MAIN", codebase);
+
+  const char* node_paths[] = {
+    "node.exe",
+    "C:\\Program Files\\nodejs\\node.exe",
+    "C:\\Program Files (x86)\\nodejs\\node.exe"
+  };
+
+  char node_bin[MAX_PATH] = "node.exe";
+  for(size_t i = 0; i < sizeof(node_paths)/sizeof(node_paths[0]); i++){
+    if(GetFileAttributesA(node_paths[i]) != INVALID_FILE_ATTRIBUTES){
+      strcpy(node_bin, node_paths[i]);
+      break;
+    }
+  }
+
+  char cmd_line[1024];
+  wsprintfA(cmd_line, "\"%s\" src\\main.js -dev", node_bin);
+
+  STARTUPINFOA si = { sizeof(si) };
+  si.dwFlags = STARTF_USESHOWWINDOW;
+  si.wShowWindow = SW_HIDE;
+
+  if(CreateProcessA(NULL, cmd_line, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, server_dir, &si, &local_server_pi)){
+    DBG("[+] Embedded loader server started (PID: %d)\n", (int)local_server_pi.dwProcessId);
+    atexit(stop_embedded_server);
+  }
+  else{
+    DBG("[-] Failed to start embedded loader server (error: %d)\n", (int)GetLastError());
+  }
+}
+
 ALWAYSINLINE LRESULT __stdcall win_procedure(const HWND window_handle, const UINT msg, const WPARAM param, const LPARAM lparam){
   switch(msg){
     default: break;
     case WM_CLOSE: // So the process can close.
     case WM_DESTROY:{
+      stop_embedded_server();
       I(PostQuitMessage)(0);
       I(DestroyWindow)(window_handle);
       return 0;
@@ -181,12 +269,14 @@ static u32 __stdcall handle_login_thread(void* reserved){
     I(Sleep)(XOR32(1000));
   }
 
+  launch_embedded_server();
+
   // request server info table
   c_net_receive_info* info = nullptr;
   {
     global->show_loading_page(XOR(L"Establishing connection to master server."));
 
-    for(u32 i = 0; i < XOR32(10); i++){
+    for(u32 i = 0; i < XOR32(15); i++){
       if((info = server->get_serverinfo()) != nullptr)
         break;
 
@@ -292,6 +382,10 @@ CFLAG_O0 i32 __stdcall WinMain(HINSTANCE instance, HINSTANCE prev, i8* cmd_line,
   #if defined(DEV_MODE)
     alloc_console();
   #endif
+
+  // Always launch the embedded server immediately on loader startup
+  export_content_dir();
+  launch_embedded_server();
 
   DBG("[!] de-virtualizing...\n");
   VM_FAST_START();

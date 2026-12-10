@@ -7,6 +7,10 @@ namespace file{
     return (attr != 0xFFFFFFFF) && attr & FILE_ATTRIBUTE_DIRECTORY && !(attr & FILE_ATTRIBUTE_OFFLINE);
   }
 
+  inline bool create_directory(std::wstring path){
+    return I(CreateDirectoryW)(path.c_str(), nullptr) != 0 || I(GetLastError)() == ERROR_ALREADY_EXISTS;
+  }
+
   inline bool does_directory_exist(std::wstring path){
     u32 attr = I(GetFileAttributesW)(path.c_str());
     return (attr != 0xFFFFFFFF) && attr & FILE_ATTRIBUTE_DIRECTORY && !(attr & FILE_ATTRIBUTE_OFFLINE);

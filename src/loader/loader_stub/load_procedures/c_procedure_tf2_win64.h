@@ -17,19 +17,24 @@ public:
     {
       float cur_time = 0.f;
 
-      u64 global_data_ptr = (u64)find_signature(HASH("client.dll"), HASH(".text"), SIG("\x48\x8B\x05\x00\x00\x00\x00\x8B\x50\x00\x41\x89\x90"), true);
+      u64 global_data_ptr = (u64)find_signature(HASH("client.dll"), HASH(".text"), SIG("\x48\x8B\x05\x00\x00\x00\x00\x48\x8D\x56\x18\x4C\x89\xAC\x24\x30\x01\x00\x00\x48"), true);
+
+      if(global_data_ptr == 0){
+        SHOW_ERROR_STR(ERR_GLOBALDATA_FETCH_FAILED, "global_data_ptr signature failed", true);
+        return false;
+      }
 
       while(true){
-        u64 global_data = global_data_ptr;
+        u64 global_data = 0;
 
-        if(!inject->read_memory(global_data, &global_data, XOR32(sizeof(u64)))){
-          SHOW_ERROR_STR(ERR_GLOBALDATA_FETCH_FAILED, "1: 1. If your game crashes then wait 5 to 10 minutes and try again. This is a TF2 bug\n2. Possible anti-virus issue or game update", true);
-          return false;
+        if(!inject->read_memory(global_data_ptr, &global_data, XOR32(sizeof(u64))) || global_data == 0){
+          I(Sleep)(XOR32(100));
+          continue;
         }
 
         if(!inject->read_memory(global_data + XOR32(0xC), &cur_time, XOR32(sizeof(float)))){
-          SHOW_ERROR_STR(ERR_GLOBALDATA_FETCH_FAILED, "2: 1. If your game crashes then wait 5 to 10 minutes and try again. This is a TF2 bug\n2. Possible anti-virus issue or game update", true);
-          return false;
+          I(Sleep)(XOR32(100));
+          continue;
         }
 
         if(cur_time >= 5.0f){
@@ -121,28 +126,28 @@ public:
     {
       // search "Pitch: %6.1f   Yaw: %6.1f %38s"
       // compare code with https://github.com/ValveSoftware/source-sdk-2013/blob/0d8dceea4310fde5706b3ce1c70609d72a38efdf/mp/src/game/client/in_camera.cpp#L418-L439
-      add_signature(HASH("input"), SIG("\x48\x8B\x0D\x00\x00\x00\x00\x48\x8D\x15\x00\x00\x00\x00\x48\x8B\x01\xFF\x50\x00\x0F\x2E\xC6\x74\x00\x48\x8B\x05\x00\x00\x00\x00\xF3\x44\x0F\x58\x58"), true);
+      add_signature(HASH("input"), SIG("\x48\x8B\x0D\x00\x00\x00\x00\x48\x8D\x15\x00\x00\x00\x00\x48\x8B\x01\xFF\x50\x00\x0F\x2E\xC6\x7A\x02\x74\x00\x48\x8B\x05\x00\x00\x00\x00\xF3\x44\x0F\x58\x50\x54"), true);
 
-      add_signature(HASH("get_team_check_scoreboard_retaddr1"), SIG("\x83\xF8\x00\x75\x00\x8B\x84\x24"));
-      add_signature(HASH("get_team_status_panel_retaddr1"), SIG("\x4C\x8B\x07\x83\xF8"));
+      add_signature(HASH("get_team_check_scoreboard_retaddr1"), SIG("\x83\xF8\x00\x75\x00\x8B\x84\x24"), false);
+      add_signature(HASH("get_team_status_panel_retaddr1"), SIG("\x4C\x8B\x07\x83\xF8"), false);
 
       // For the spy cloak / disguise hit markers fix.
       // v135 = (*(*a2 + 20))(a2, "showdisguisedcrit", 0);
       //LOBYTE(v6) = InCond((player + 6128), 3); <--- ret addr of this
       // if ( !v6 || v135 )
-      add_signature(HASH("ctfplayer_fireevent_retaddr1"), SIG("\x84\xC0\x74\x00\x45\x84\xED\x0F\x84\x00\x00\x00\x00\x48\x8D\x8F"));
+      add_signature(HASH("ctfplayer_fireevent_retaddr1"), SIG("\x84\xC0\x74\x00\x45\x33\xC9\xC6\x44\x24\x00\x00\x4C\x8B\xC6"), false);
 
       // Search for "DamagedPlayer" once in the function scroll up until you see.
       //if ( sub_10405AC0(LODWORD(v10), 8) ) sig the retaddr of that.
       //in tf_hud_account.cpp (DisplayDamageFeedback)
-      add_signature(HASH("displaydmgfeedback_retaddr1"), SIG("\x84\xC0\x0F\x84\x00\x00\x00\x00\x48\x8B\x06\x48\x8B\xCE\xFF\x90\x00\x00\x00\x00\x49\x8B\x16"));
+      add_signature(HASH("displaydmgfeedback_retaddr1"), SIG("\x84\xC0\x0F\x84\x00\x00\x00\x00\x48\x8B\x06\x48\x8B\xCE\xFF\x90\x00\x00\x00\x00\x49\x8B\x16\x49\x8B\xCE\x8B\xD8\xFF\x92\x00\x00\x00\x00\x3B\xC3\x74"), false);
 
       // The return address of UTIL_TraceLine call.
-      add_signature(HASH("displaydmgfeedback_retaddr4"), SIG("\x48\x8B\x05\x00\x00\x00\x00\x83\x78\x00\x00\x74\x00\xF3\x0F\x10\x05\x00\x00\x00\x00\x48\x8D\x54\x24"));
+      add_signature(HASH("displaydmgfeedback_retaddr4"), SIG("\xF3\x0F\x10\x0B\xF3\x0F\x10\x53\x00\xF3\x0F\x10\x43\x00\xF3\x0F\x10\x18"), false);
 
       // Search for string "minigun_no_spin_sounds" it will land you inside C_TFMinigun::WindDown this is where the function will be at.
       // found inside TF2_SetSpeed
-      add_signature(HASH("tf2_getmaxspeed"), SIG("\x40\x53\x41\x56\x41\x57\x48\x81\xEC\x00\x00\x00\x00\x48\x83\x3D"));
+      add_signature(HASH("tf2_getmaxspeed"), SIG("\x40\x53\x41\x56\x41\x57\x48\x81\xEC\x00\x00\x00\x00\x48\x83\x3D"), false);
 
       // Search for "CHudUpgradePanel" you should be in C_TFPlayer::AvoidPlayers
       // if ( *&v2 != 0.0 )
@@ -151,25 +156,25 @@ public:
       // Follow: https://github.com/TheAlePower/TeamFortress2/blob/1b81dded673d49adebf4d0958e52236ecc28a956/tf2_src/game/client/tf/c_tf_player.cpp#L6995
 
       // You'll see a function call with 7 passed as an arg.
-       add_signature(HASH("ctfplayer_createmove_retaddr1"), SIG("\x84\xC0\x75\x00\xBA\x00\x00\x00\x00\x48\x8D\x8E\x00\x00\x00\x00\xE8\x00\x00\x00\x00\x84\xC0\x75\x00\x45\x32\xFF"));
+       add_signature(HASH("ctfplayer_createmove_retaddr1"), SIG("\x84\xC0\x75\x00\xBA\x00\x00\x00\x00\x48\x8D\x8E\x00\x00\x00\x00\xE8\x00\x00\x00\x00\x84\xC0\x75\x00\x45\x32\xFF"), false);
 
       // You'll see a function call with 82(TF_COND_HALLOWEEN_KART) passed as an arg.
-      add_signature(HASH("ctfplayer_createmove_retaddr2"), SIG("\x84\xC0\x74\x00\x4C\x8B\xC3"));
+      add_signature(HASH("ctfplayer_createmove_retaddr2"), SIG("\x84\xC0\x74\x00\x4C\x8B\xC3"), false);
 
       // You'll see a function call with 87(TF_COND_FREEZE_INPUT) passed as an arg.
-      add_signature(HASH("ctfplayer_createmove_retaddr3"), SIG("\x33\xFF\x84\xC0\x74\x00\xF3\x0F\x10\x05"));
+      add_signature(HASH("ctfplayer_createmove_retaddr3"), SIG("\x84\xC0\x75\x00\xBA\x00\x00\x00\x00\x48\x8D\x8E\x00\x00\x00\x00\xE8\x00\x00\x00\x00\x84\xC0\x75\x00\x45\x32\xFF"), false);
 
       // Required for unlocking the view for TF_COND_HALLOWEEN_KART.
       // "CTFInput::ApplyMouse" Found by using the convar "tf_halloween_kart_cam_follow"
-      add_signature(HASH("ctfinput_applymouse_retaddr1"), SIG("\x84\xC0\x0F\x84\x00\x00\x00\x00\xF3\x0F\x10\xA3"));
+      add_signature(HASH("ctfinput_applymouse_retaddr1"), SIG("\x84\xC0\x0F\x84\x00\x00\x00\x00\xF3\x0F\x10\xA3"), false);
 
       // check CTFWearable::ShouldDraw() we're checking returnaddress of InCond( pOwner == C_TFPlayer::GetLocalTFPlayer() && pOwner->m_Shared.InCond( TF_COND_ZOOMED ) )
-      add_signature(HASH("ctfwearable_shoulddraw_retaddr1"), SIG("\x84\xC0\x0F\x85\x00\x00\x00\x00\x41\xBF"));
+      add_signature(HASH("ctfwearable_shoulddraw_retaddr1"), SIG("\x84\xC0\x0F\x85\x00\x00\x00\x00\x41\xBF"), false);
 
       // sig: \x48\x89\x74\x24\x00\x57\x48\x83\xEC\x00\x48\x8D\x71
       // C_TFPlayer::ShouldDraw
       // get the return address of InCondition.
-      add_signature(HASH("ctfplayer_shoulddraw_retaddr1"), SIG("\x84\xC0\x74\x00\x32\xC0\x48\x8B\x74\x24"));
+      add_signature(HASH("ctfplayer_shoulddraw_retaddr1"), SIG("\x84\xC0\x74\x00\x32\xC0\x48\x8B\x74\x24"), false);
 
       // found in C_TFPlayer::CreateMove
       add_signature(HASH("ctfplayer_canmoveduringtaunt"), SIG("\x40\x53\x48\x83\xEC\x00\x48\x8B\xD9\x48\x8B\x0D\x00\x00\x00\x00\x48\x85\xC9\x74\x00\xE8"), false);
@@ -224,7 +229,7 @@ public:
       add_signature(HASH("get_ammo_count"), SIG("\x48\x89\x5C\x24\x00\x57\x48\x83\xEC\x00\x48\x63\xDA\x48\x8B\xF9\x83\xFB"), false);
 
       // Inside the IsSteamfriend function we use on players there will be a call to GetPlayerInfo that's what this retaddr is
-      add_signature(HASH("is_steam_friend_get_player_info_retaddr1"), SIG("\x48\x8B\x9C\x24\x00\x00\x00\x00\x84\xC0\x74\x00\x83\x7C\x24"));
+      add_signature(HASH("is_steam_friend_get_player_info_retaddr1"), SIG("\x48\x8B\x9C\x24\x00\x00\x00\x00\x84\xC0\x74\x00\x83\x7C\x24"), false);
 
       // CClientScoreBoardDialog::UpdatePlayerAvatar can be found with "avatar" string which is the only string in the function.
       // Test it, there's 2 functions that do the same thing but one of them is the correct while the other is not.
@@ -294,7 +299,7 @@ public:
       add_signature(HASH("ctfplayer_hastheflag"), SIG("\x48\x89\x5C\x24\x00\x48\x89\x6C\x24\x00\x48\x89\x74\x24\x00\x48\x89\x7C\x24\x00\x41\x56\x48\x83\xEC\x00\x44\x8B\x89"), false);
 
       // Search for UpdateClientSideAnimations in client.dll obviously...
-      add_signature(HASH("update_clientside_animations"), SIG("\x4C\x8B\xDC\x49\x89\x5B\x00\x49\x89\x6B\x00\x56\x57\x41\x56\x48\x83\xEC\x00\x48\x8B\x05\x00\x00\x00\x00\x48\x8D\x1D\x00\x00\x00\x00\x33\xED\x48\x8D\x3D\x00\x00\x00\x00\x49\x89\x6B\x00\x4C\x8B\x50\x00\x4D\x85\xD2\x74\x00\x49\x89\x5B\x00\x48\x8D\x05\x00\x00\x00\x00\x49\x89\x7B\x00\x49\x8D\x53\x00\x49\x89\x43\x00\x45\x33\xC9\x48\x8D\x05\x00\x00\x00\x00\x45\x33\xC0\x49\x89\x43\x00\x49\x8B\xCA\x48\x8D\x05\x00\x00\x00\x00\xC7\x44\x24\x00\x00\x00\x00\x00\x49\x89\x43\x00\x49\x89\x6B\x00\x41\xFF\x92\x00\x00\x00\x00\x48\x8B\x05\x00\x00\x00\x00\x48\x8B\xAC\x24\x00\x00\x00\x00\x48\x8B\x0D\x00\x00\x00\x00\x48\x8B\x70\x00\x44\x8B\xB1\x00\x00\x00\x00\x45\x85\xF6\x74\x00\xC7\x44\x24\x00\x00\x00\x00\x00\x4C\x8B\xCF\x45\x33\xC0\xC6\x44\x24\x00\x00\x48\x8B\xD3\xFF\x15\x00\x00\x00\x00\x48\x8B\x0D"), false);
+      add_signature(HASH("update_clientside_animations"), SIG("\x48\x89\x5C\x24\x00\x57\x48\x83\xEC\x00\x48\x8B\xD9\xE8\x00\x00\x00\x00\x48\x8B\xF8\x48\x85\xC0\x74\x00\x48\x8B\x00\x48\x8B\xCF\xFF\x90\x00\x00\x00\x00\x84\xC0\x75\x00\x33\xFF\x48\x3B\xDF"), false);
 
       // !!!! ONCE IN-GAME SET cl_particle_show_bbox to 1 !!!!
 
@@ -423,7 +428,7 @@ public:
     set_module(HASH("engine.dll"));
     {
       // it'll be the instruction after ClientDLL->CreateMove is called in cl_move
-      add_signature(HASH("cl_move_test_dil_addr"), SIG("\x40\x84\xFF\x0F\x84\x00\x00\x00\x00\x8B\x05"));
+      add_signature(HASH("cl_move_test_dil_addr"), SIG("\x40\x84\xFF\x0F\x84\x00\x00\x00\x00\x8B\x05"), false);
 
       // Why? Don't need sig for nextcmdtime & two vtable indexes.
       /*
@@ -433,7 +438,7 @@ public:
           send_packet = 0; // <-- this here.
         }
       */
-      add_signature(HASH("cl_move_send_packet_false_addr"), SIG("\x40\x32\xFF\x83\x3D"));
+      add_signature(HASH("cl_move_send_packet_false_addr"), SIG("\x40\x32\xFF\x83\x3D"), false);
 
       add_signature(HASH("cl_runprediction"), SIG("\x4C\x8B\xDC\x49\x89\x5B\x00\x57\x48\x83\xEC\x00\x48\x8B\x1D\x00\x00\x00\x00\x33\xFF\x49\x89\x7B\x00\x48\x8B\x03\x48\x85\xC0\x74\x00\x48\x8D\x0D\x00\x00\x00\x00\x45\x33\xC9\x49\x89\x4B\x00\x49\x8D\x53\x00\x48\x8D\x0D\x00\x00\x00\x00\x45\x33\xC0\x49\x89\x4B\x00\x48\x8D\x0D\x00\x00\x00\x00\x49\x89\x4B\x00\x48\x8D\x0D\x00\x00\x00\x00\xC7\x44\x24\x00\x00\x00\x00\x00\x49\x89\x4B\x00\x48\x8B\xC8\x49\x89\x7B\x00\xFF\x90\x00\x00\x00\x00\x48\x8B\x7C\x24\x00\x48\x8B\x1D\x00\x00\x00\x00\x83\x3D"), false);
 
@@ -492,7 +497,6 @@ public:
     set_module(HASH("d3d9.dll"));
     {
       add_hook(HASH("d3d9_hook"), global->dxgi_offset_data->d3d9_present);
-      add_hook(HASH("d3d9_reset_hook"), global->dxgi_offset_data->d3d9_reset);
     }
 
     set_module(HASH("ntdll.dll"));
@@ -996,7 +1000,7 @@ public:
       add_hook(HASH("voice_assign_channel_hook"), SIG("\x40\x55\x56\x48\x83\xEC\x00\x80\x3D"), false);
 
       // Search for "StartStaticSound" and sig the function it is in
-      add_hook(HASH("s_startsound_hook"), SIG("\x40\x53\x48\x83\xEC\x00\x48\x83\x79\x00\x00\x48\x8B\xD9\x75\x00\x33\xC0"), false);
+      add_hook(HASH("s_startsound_hook"), SIG("\x40\x57\x48\x81\xEC\x00\x00\x00\x00\x48\x83\x79"), false);
 
       // search for "This model has problems. . see a programmer." or "(Remaining materials not shown)\n" and xref to first function
       // dont sig the xref that references "g_ClockSpeedMillisecondsMultiplier"

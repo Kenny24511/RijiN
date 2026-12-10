@@ -1,8 +1,11 @@
 #include "link.h"
 
-EXPORT CFLAG_O0 void __fastcall create_move_hook(void* rcx, c_user_cmd* cmd){
+EXPORT void __fastcall create_move_hook(void* rcx, c_user_cmd* cmd){
   assert(rcx != nullptr);
   assert(cmd != nullptr);
+
+  if(!gen_internal->loaded || global == nullptr || global->engine == nullptr || global->entity_list == nullptr)
+    return;
 
   c_base_player* localplayer  = utils::localplayer();
   c_base_weapon* wep = nullptr;
@@ -27,6 +30,15 @@ EXPORT CFLAG_O0 void __fastcall create_move_hook(void* rcx, c_user_cmd* cmd){
 
 EXPORT void __fastcall override_view_hook(void* rcx, s_view_setup* view_setup){
   assert(view_setup != nullptr);
+
+  if(!gen_internal->loaded || global == nullptr || global->override_view_hook_trp == nullptr || global->engine == nullptr || global->entity_list == nullptr){
+    void* trp = (global != nullptr && global->override_view_hook_trp != nullptr)
+      ? global->override_view_hook_trp
+      : (void*)gen_internal->get_pkg(HASH("override_view_hook"));
+    if(trp != nullptr)
+      utils::call_fastcall64<void, s_view_setup*>(gen_internal->decrypt_asset(trp), rcx, view_setup);
+    return;
+  }
 
   // Had to do global->localplayer = localplayer here because CreateMove isn't called when playing demos. - Rud
   c_base_player* localplayer = utils::localplayer();
@@ -63,16 +75,36 @@ EXPORT void __fastcall override_view_hook(void* rcx, s_view_setup* view_setup){
 
 EXPORT void __fastcall engine_paint_hook(void* rcx, u32 mode){
   assert(rcx != nullptr);
+  if(!gen_internal->loaded || global == nullptr || global->engine_paint_hook_trp == nullptr){
+    void* trp = (global != nullptr && global->engine_paint_hook_trp != nullptr)
+      ? global->engine_paint_hook_trp
+      : (void*)gen_internal->get_pkg(HASH("engine_paint_hook"));
+    if(trp != nullptr)
+      utils::call_fastcall64<void, u32>(gen_internal->decrypt_asset(trp), rcx, mode);
+    return;
+  }
   rijin->on_engine_frame();
   utils::call_fastcall64<void, u32>(gen_internal->decrypt_asset(global->engine_paint_hook_trp), rcx, mode);
 }
 
 EXPORT void* __fastcall crender_worldtoscreen_matrix_hook(void* rcx){
+  static matrix4x4 dummy_matrix = {};
+  if(!gen_internal->loaded || global == nullptr)
+    return &dummy_matrix;
   return &global->view_matrix_untouched;
 }
 
 EXPORT void __fastcall paint_traverse_hook(void* rcx, u64 panel, bool repaint, bool force_frame){
   assert(rcx != nullptr);
+
+  if(!gen_internal->loaded || global == nullptr || global->panel == nullptr || global->paint_traverse_hook_trp == nullptr){
+    void* trp = (global != nullptr && global->paint_traverse_hook_trp != nullptr)
+      ? global->paint_traverse_hook_trp
+      : (void*)gen_internal->get_pkg(HASH("paint_traverse_hook"));
+    if(trp != nullptr)
+      utils::call_fastcall64<void, u64, bool, bool>(gen_internal->decrypt_asset(trp), rcx, panel, repaint, force_frame);
+    return;
+  }
 
   i8* panel_name = global->panel->get_name(panel);
   assert(panel_name != nullptr);
@@ -92,6 +124,15 @@ EXPORT void __fastcall paint_traverse_hook(void* rcx, u64 panel, bool repaint, b
 }
 
 EXPORT void __fastcall frame_stage_notify_hook(u32 stage){
+  if(!gen_internal->loaded || global == nullptr || global->frame_stage_notify_hook_trp == nullptr || global->client_state == nullptr || global->engine == nullptr){
+    void* trp = (global != nullptr && global->frame_stage_notify_hook_trp != nullptr)
+      ? global->frame_stage_notify_hook_trp
+      : (void*)gen_internal->get_pkg(HASH("frame_stage_notify_hook"));
+    if(trp != nullptr)
+      utils::call_fastcall64_raw<void, u32>(gen_internal->decrypt_asset(trp), stage);
+    return;
+  }
+
   if(!utils::is_in_game() || gen_internal->has_sub_expired()){
     utils::call_fastcall64_raw<void, u32>(gen_internal->decrypt_asset(global->frame_stage_notify_hook_trp), stage);
     return;
@@ -123,21 +164,24 @@ EXPORT void __fastcall frame_stage_notify_hook(u32 stage){
 }
 
 EXPORT void __fastcall check_for_pure_server_whitelist_hook(void* crc){
-  if(config->misc.pure_bypass){
-    DBG("[!] bypassed sv_pure check\n");
+  if(config->misc.pure_bypass)
     return;
-  }
 
   utils::call_fastcall64_raw<void, void*>(gen_internal->decrypt_asset(global->check_for_pure_server_whitelist_hook_trp), crc);
 }
 
 EXPORT u32 __fastcall get_direct_ping_to_data_center_hook(void* rcx, u32 pop_id, void* unk1){
-  assert(rcx != nullptr);
+  void* trp = (global != nullptr && global->get_direct_ping_to_data_center_hook_trp != nullptr)
+    ? global->get_direct_ping_to_data_center_hook_trp
+    : (void*)gen_internal->get_pkg(HASH("get_direct_ping_to_data_center_hook"));
 
-  STACK_CHECK_START;
-  u32 ping = utils::call_fastcall64<u32, u32, void*>(gen_internal->decrypt_asset(global->get_direct_ping_to_data_center_hook_trp), rcx, pop_id, unk1);
-  STACK_CHECK_END;
+  if(!gen_internal->loaded || global == nullptr || fast_queue == nullptr){
+    if(trp != nullptr)
+      return utils::call_fastcall64<u32, u32, void*>(gen_internal->decrypt_asset(trp), rcx, pop_id, unk1);
+    return 0;
+  }
 
+  u32 ping = utils::call_fastcall64<u32, u32, void*>(gen_internal->decrypt_asset(trp), rcx, pop_id, unk1);
   return fast_queue->think(ping, pop_id);
 }
 
@@ -770,7 +814,11 @@ EXPORT void __fastcall cviewrender_setscreenoverlaymaterial_hook(void* rcx, void
     }
   }
 
-  utils::call_fastcall64<void, void*>(gen_internal->decrypt_asset(global->cviewrender_setscreenoverlaymaterial_hook_trp), rcx, material);
+  void* trp = (global != nullptr && global->cviewrender_setscreenoverlaymaterial_hook_trp != nullptr)
+    ? global->cviewrender_setscreenoverlaymaterial_hook_trp
+    : (void*)gen_internal->get_pkg(HASH("cviewrender_setscreenoverlaymaterial_hook"));
+  if(trp != nullptr)
+    utils::call_fastcall64<void, void*>(gen_internal->decrypt_asset(trp), rcx, material);
 }
 
 EXPORT void __fastcall ctfplayer_createplayergibs_hook(c_base_player* rcx, vec3& origin, vec3& vel, float impact_scale, bool burning, bool wearable_gibs, bool only_head, bool disguise_gibs){
@@ -1809,14 +1857,23 @@ EXPORT void __fastcall client_entity_list_on_remove_entity_hook(void* rcx, void*
 // Rather than have the game do its really slow ass string comparison.
 // We calculate our own table but use hashes instead.
 EXPORT c_cvar* __fastcall ccvar_find_command_hook(void* rcx, i8* name){
-  assert(rcx != nullptr);
   if(name == nullptr)
     return nullptr;
+
+  void* trp = (global != nullptr && global->ccvar_find_command_hook_trp != nullptr)
+    ? global->ccvar_find_command_hook_trp
+    : (void*)gen_internal->get_pkg(HASH("ccvar_find_command_hook"));
+
+  if(!gen_internal->loaded || global == nullptr || global->cvar_hash_table == nullptr || global->cvar == nullptr){
+    if(trp != nullptr)
+      return utils::call_fastcall64<c_cvar*, i8*>(gen_internal->decrypt_asset(trp), rcx, name);
+    return nullptr;
+  }
 
   if(!global->cvar_hash_table->count){
     c_cvar* list = global->cvar->get_commands();
     while(list != nullptr){
-      if(list == nullptr)
+      if(global->cvar_hash_table->count >= 8912)
         break;
 
       // CVars in source aren't usually deleted. I could be wrong..
@@ -1832,43 +1889,67 @@ EXPORT c_cvar* __fastcall ccvar_find_command_hook(void* rcx, i8* name){
   // This hash check was so fast our time function isn't even accurate enough to pick it up.
   // Meanwhile, valve's function took 27.6 seconds to finish. (locking the game)
   u32 name_hash = HASH_RTL(name);
-  for(i32 i = 0; i < 8912; i++){
-    if(!global->cvar_hash_table->table[i].hash)
-      continue;
-
+  for(i32 i = 0; i < global->cvar_hash_table->count; i++){
     if(name_hash == global->cvar_hash_table->table[i].hash)
       return (c_cvar*)global->cvar_hash_table->table[i].pointer;
   }
 
-  // Valve has left lots of unused code that attempts to get pointers to cvars that are (dev/beta) only.
-  // Or there is certain "commands" like build, destroy, voicemenu, taunt, and many others that are handled on the server.
-  // They aren't actual commands in the cvar class. Like, if you type "legos" in console. That gets sent to the server.
+  // Fallback to original trampoline if not found in custom table
+  if(trp != nullptr)
+    return utils::call_fastcall64<c_cvar*, i8*>(gen_internal->decrypt_asset(trp), rcx, name);
+
   return nullptr;
 }
 
 EXPORT void __fastcall crenderview_renderview_hook(void* rcx, s_view_setup* view, i32 flags, i32 what_to_draw){
-  assert(rcx != nullptr);
+  void* trp = (global != nullptr && global->crenderview_renderview_hook_trp != nullptr)
+    ? global->crenderview_renderview_hook_trp
+    : (void*)gen_internal->get_pkg(HASH("crenderview_renderview_hook"));
+
+  if(!gen_internal->loaded || global == nullptr || render_cam == nullptr || freecam == nullptr || wrangler_helper == nullptr || thirdperson == nullptr){
+    if(trp != nullptr)
+      utils::call_fastcall64<void, s_view_setup*, i32, i32>(gen_internal->decrypt_asset(trp), rcx, view, flags, what_to_draw);
+    return;
+  }
+
   render_cam->render_view(rcx, view);
   freecam->render_view(view, &what_to_draw);
   wrangler_helper->render_view(view);
   thirdperson->render_view(view, &what_to_draw);
 
-  utils::call_fastcall64<void, s_view_setup*, i32, i32>(gen_internal->decrypt_asset(global->crenderview_renderview_hook_trp), rcx, view, flags, what_to_draw);
+  if(trp != nullptr)
+    utils::call_fastcall64<void, s_view_setup*, i32, i32>(gen_internal->decrypt_asset(trp), rcx, view, flags, what_to_draw);
   
   thirdperson->calculate_view_state(view);
   render_cam->draw();
 }
 
 EXPORT bool __fastcall input_cam_is_thirdperson_hook(void* rcx){
+  void* trp = (global != nullptr && global->input_cam_is_thirdperson_hook_trp != nullptr)
+    ? global->input_cam_is_thirdperson_hook_trp
+    : (void*)gen_internal->get_pkg(HASH("input_cam_is_thirdperson_hook"));
+
+  if(!gen_internal->loaded || global == nullptr || freecam == nullptr || thirdperson == nullptr || wrangler_helper == nullptr){
+    if(trp != nullptr)
+      return utils::call_fastcall64<bool>(gen_internal->decrypt_asset(trp), rcx);
+    return false;
+  }
+
   if(freecam->is_active() || thirdperson->is_active() || wrangler_helper->is_overriding_view)
     return true;
   
-  return utils::call_fastcall64<bool>(gen_internal->decrypt_asset(global->input_cam_is_thirdperson_hook_trp), rcx);
+  if(trp != nullptr)
+    return utils::call_fastcall64<bool>(gen_internal->decrypt_asset(trp), rcx);
+
+  return false;
 }
 
 // Something occured in 64-bit TF2 where the model becomes invisible when sv_cheats is enabled.
 // Hooking this function fixes it.
 EXPORT bool __fastcall ctfgamerules_allowinthirdpersoncamera_hook(c_game_rules* rcx){
+  if(!gen_internal->loaded || global == nullptr || freecam == nullptr || thirdperson == nullptr || wrangler_helper == nullptr || rcx == nullptr)
+    return false;
+
   if(freecam->is_active() || thirdperson->is_active() || wrangler_helper->is_overriding_view)
     return true;
 

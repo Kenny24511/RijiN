@@ -539,6 +539,14 @@ public:
             ->set_render_on(&aimbot_settings->splash_bot)
             ->set_help_text(WXOR(L"Use prediction: Will use the player's predicted position based on the travel time of your projectile.\nNo prediction position: Use an averaged/current position depending on player movement."));
 
+          gcs::slider(prediction_splash_group, WXOR(L"Min damage"), WXOR(L"hp"), 0, 100, GCS_SLIDER_TYPE_FLOAT, &aimbot_settings->splash_min_damage)
+            ->set_render_on(&aimbot_settings->splash_bot)
+            ->set_help_text(WXOR(L"Minimum damage a splash point has to be able to deal for it to be considered.\n0 disables the filter and uses the full blast radius."));
+
+          gcs::slider(prediction_splash_group, WXOR(L"Max points"), L"", 8, 2048, GCS_SLIDER_TYPE_FLOAT, &aimbot_settings->splash_bot_max_points)
+            ->set_render_on(&aimbot_settings->splash_bot)
+            ->set_help_text(WXOR(L"How many generated splash points get tested per target. Lower is cheaper, higher finds more spots."));
+
           if(current_class == TF_CLASS_SOLDIER)
             gcs::toggle(prediction_splash_group, WXOR(L"In air: Prefer ground"), &aimbot_settings->splash_assist);
         }

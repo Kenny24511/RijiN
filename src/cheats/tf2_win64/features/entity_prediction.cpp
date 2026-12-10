@@ -252,7 +252,7 @@ bool c_entity_prediction::draw_prediction_track(){
       render_tick = !render_tick;
     }
 
-    #if defined(DEV_MODE) || defined(STAGING_MODE)
+    #if (defined(DEV_MODE) || defined(STAGING_MODE)) && defined(VERBOSE_DEV_RENDER)
     if(i == data->pred_track_array.size){
       if(data->pred_flags & EP_FLAG_PREDICT_FRICTION && player->entity_flags() & FL_ONGROUND)
         render_debug->draw_text(this_entry->pos, colour(255, 255, 255, 255), XOR("PRED FRICTION"), 2, 0.01f);

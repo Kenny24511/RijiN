@@ -17,19 +17,24 @@ public:
     {
       float cur_time = 0.f;
 
-      u64 global_data_ptr = (u64)find_signature(HASH("client.dll"), HASH(".text"), SIG("\x48\x8B\x05\x00\x00\x00\x00\x8B\x50\x00\x41\x89\x90"), true);
+      u64 global_data_ptr = (u64)find_signature(HASH("client.dll"), HASH(".text"), SIG("\x48\x8B\x05\x00\x00\x00\x00\x48\x8D\x56\x18\x4C\x89\xAC\x24\x30\x01\x00\x00\x48"), true);
+
+      if(global_data_ptr == 0){
+        SHOW_ERROR_STR(ERR_GLOBALDATA_FETCH_FAILED, "global_data_ptr signature failed", true);
+        return false;
+      }
 
       while(true){
-        u64 global_data = global_data_ptr;
+        u64 global_data = 0;
 
-        if(!inject->read_memory(global_data, &global_data, XOR32(sizeof(u64)))){
-          SHOW_ERROR_STR(ERR_GLOBALDATA_FETCH_FAILED, "1: 1. If your game crashes then wait 5 to 10 minutes and try again. This is a TF2 bug\n2. Possible anti-virus issue or game update", true);
-          return false;
+        if(!inject->read_memory(global_data_ptr, &global_data, XOR32(sizeof(u64))) || global_data == 0){
+          I(Sleep)(XOR32(100));
+          continue;
         }
 
         if(!inject->read_memory(global_data + XOR32(0xC), &cur_time, XOR32(sizeof(float)))){
-          SHOW_ERROR_STR(ERR_GLOBALDATA_FETCH_FAILED, "2: 1. If your game crashes then wait 5 to 10 minutes and try again. This is a TF2 bug\n2. Possible anti-virus issue or game update", true);
-          return false;
+          I(Sleep)(XOR32(100));
+          continue;
         }
 
         if(cur_time >= 5.0f){

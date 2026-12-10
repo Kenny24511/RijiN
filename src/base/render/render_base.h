@@ -428,9 +428,9 @@ public:
 #endif
 
   #if !defined(CONFIDENTIAL_BUILD)
-    font->draw(vec3i(padding, pos.y + padding), font_size, WXOR(L"DEVELOPMENT BUILD\nFOR TESTING PURPOSES ONLY"), rgba(230,126,34,180), TSTYLE_OUTLINE, TALIGN_CHEAP, TALIGN_CHEAP);
+    font->draw(vec3i(padding, pos.y + padding), font_size, WXOR(L"DEV MODE\nFIXED BY DUBSTEP NAMAZ"), rgba(230,126,34,180), TSTYLE_OUTLINE, TALIGN_CHEAP, TALIGN_CHEAP);
   #else
-    font->draw(vec3i(padding, pos.y + padding), 24, WXOR(L"FOR TESTING PURPOSES ONLY\nDO NOT SHARE AND EXPECT ISSUES"), rgba(230, 126, 34, 255), TSTYLE_OUTLINE, TALIGN_CHEAP, TALIGN_CHEAP);
+    font->draw(vec3i(padding, pos.y + padding), 24, WXOR(L"DEV MODE\nFIXED BY DUBSTEP NAMAZ"), rgba(230, 126, 34, 255), TSTYLE_OUTLINE, TALIGN_CHEAP, TALIGN_CHEAP);
   #endif
 #endif
   }

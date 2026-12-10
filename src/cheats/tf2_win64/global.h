@@ -349,8 +349,13 @@ public:
   c_cvar*                   tf_parachute_aircontrol             = nullptr;
   c_cvar*                   tf_halloween_kart_dash_speed        = nullptr;
   c_cvar*                   tf_halloween_kart_aircontrol        = nullptr;
-  c_cvar*                   tf_flamethrower_boxsize             = nullptr;
+  c_cvar*                   tf_flamethrower_boxsize            = nullptr;
   c_cvar*                   tf_fireball_speed                   = nullptr;
+
+  // Sticky bomb radius growth while it is still in the air.
+  c_cvar*                   tf_sticky_airdet_radius             = nullptr;
+  c_cvar*                   tf_sticky_radius_ramp_time          = nullptr;
+  c_cvar*                   tf_grenadelauncher_livetime         = nullptr;
 
   c_cvar*                   ds_enable                           = nullptr;
   c_cvar*                   ds_notify                           = nullptr;

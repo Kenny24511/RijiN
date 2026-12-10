@@ -319,8 +319,19 @@ bool c_splash_point::get_valid_points_to_entity(c_base_entity* entity, vec3 orig
   memset(&surface_points_created, 0, sizeof(surface_points_created));
   memset(&plane_points_created, 0, sizeof(plane_points_created));
 
-  vec3 last_point;
-  {
+  // Two passes. Pass 0 drops backfaces (a surface that faces away from the victim's body sends the
+  // blast into the wall). If that filter leaves nothing at all, pass 1 keeps every point instead of
+  // reporting "no splash points" and refusing to fire at a spot that used to work.
+  for(i32 pass = 0; pass < 2; pass++){
+    const bool check_backface = pass == 0;
+
+    memset(&surface_points_created, 0, sizeof(surface_points_created));
+    memset(&plane_points_created, 0, sizeof(plane_points_created));
+    wanted_points_count = 0;
+
+    vec3 last_point;
+    bool has_last_point = false;
+
     for(u32 i = 0; i < base_count; i++){
       vec3      new_point = obb_center + (base_points[i] * 1024.f);
       const u32 dir       = get_trace_direction(obb_center, new_point);
@@ -331,6 +342,16 @@ bool c_splash_point::get_valid_points_to_entity(c_base_entity* entity, vec3 orig
       s_trace    pts = global->trace->ray(obb_center, new_point, PROJ_TRACE_MASK, TRACE_EVERYTHING, entity, TR_CUSTOM_FILTER_SPLASH_BOT_TEST);
       if(pts.fraction >= 1.f || has_hit_bad_entity(pts.hit_entity))
         continue;
+
+      // Backside test against the victim, never against the shooter: standing below a ledge or under
+      // the target is a normal splash spot, and the shooter's position has nothing to do with which
+      // side of the surface the blast needs to be on.
+      if(check_backface){
+        vec3  to_target = obb_center - pts.end;
+        float dist      = to_target.length(true);
+        if(dist > 1.f && pts.plane.normal.dot(to_target / dist) < -0.35f)
+          continue;
+      }
 
       const u32 plane_type = get_surface_type(pts.plane.normal);
       if(plane_type == 0){
@@ -343,7 +364,7 @@ bool c_splash_point::get_valid_points_to_entity(c_base_entity* entity, vec3 orig
       if((pts.end - nearest_point).length_sqr() >= blast_radius_sqr)
         continue;
 
-      if(i){
+      if(has_last_point){
         if(pts.end.distance(last_point) <= 16.f)
           continue;
       }
@@ -351,13 +372,17 @@ bool c_splash_point::get_valid_points_to_entity(c_base_entity* entity, vec3 orig
       if(pts.end.distance(origin) <= 24.f)
         continue;
 
-      last_point = pts.end;
+      last_point          = pts.end;
+      has_last_point      = true;
       wanted_points[wanted_points_count] = pts.end;
       wanted_points_count++;
       plane_points_created[plane_type]++;
       if(wanted_points_count >= MAX_ENTITY_DATA_SPLASH_POINTS)
-        break;  
+        break;
     }
+
+    if(wanted_points_count > 0)
+      break;
   }
 
   DBG("[!] created %i points out of %i\nFloor: %i\nCeiling: %i\nWalls: %i\n", wanted_points_count, base_count, plane_points_created[0], plane_points_created[1], plane_points_created[2]);

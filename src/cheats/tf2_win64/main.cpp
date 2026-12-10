@@ -16,7 +16,7 @@ bool setup(void* device){
   // Setup trampoline addresses
   {
     global->d3d9_hook_trp                                           = GET_PKG("d3d9_hook");
-    global->d3d9_reset_trp                                          = GET_PKG("d3d9_reset_hook");
+    //global->d3d9_reset_trp                                          = GET_PKG("d3d9_reset");
     global->create_move_hook_trp                                    = GET_PKG("create_move_hook");
     global->override_view_hook_trp                                  = GET_PKG("override_view_hook");
     global->engine_paint_hook_trp                                   = GET_PKG("engine_paint_hook");
@@ -254,6 +254,9 @@ bool setup(void* device){
 
   global->init(global->trace);
 
+  global->cvar_hash_table = new s_pointer_hash_table{nullptr, 0};
+  global->cvar_hash_table->table = (s_pointer_hash_data*)calloc(8912, sizeof(s_pointer_hash_data));
+
   // Cvar
   {
     global->cvar->setup();
@@ -273,6 +276,9 @@ bool setup(void* device){
     global->tf_halloween_kart_aircontrol        = global->cvar->find_var(XOR("tf_halloween_kart_aircontrol"));
     global->tf_flamethrower_boxsize             = global->cvar->find_var(XOR("tf_flamethrower_boxsize"));
     global->tf_fireball_speed                   = global->cvar->find_var(XOR("tf_fireball_speed"));
+    global->tf_sticky_airdet_radius             = global->cvar->find_var(XOR("tf_sticky_airdet_radius"));
+    global->tf_sticky_radius_ramp_time          = global->cvar->find_var(XOR("tf_sticky_radius_ramp_time"));
+    global->tf_grenadelauncher_livetime         = global->cvar->find_var(XOR("tf_grenadelauncher_livetime"));
 
     // For auto-recording matches with cheaters in them.
     global->ds_enable                           = global->cvar->find_var(XOR("ds_enable"));
@@ -313,7 +319,7 @@ bool setup(void* device){
     }
 
 #if defined(DEV_MODE)
-    global->engine->client_cmd(XOR("sv_cheats 1; fps_max 0; developer 1; mp_teams_unbalance_limit 30; mp_teams_unbalance_limit 1; mp_respawnwavetime 0"));
+    global->engine->client_cmd(XOR("sv_cheats 1; fps_max 0; developer 0; mp_teams_unbalance_limit 30; mp_teams_unbalance_limit 1; mp_respawnwavetime 0"));
 #endif
   }
 
@@ -354,9 +360,6 @@ bool setup(void* device){
     global->base_acm               = (c_base_anti_cheat_manager*)acm;
     global->base_log               = (c_base_log_manager*)logs;
     global->base_dispatch_user_msg = (c_dispatch_user_message_features*)dispatch_user_msg;
-
-    global->cvar_hash_table = new s_pointer_hash_table;
-    global->cvar_hash_table->table = malloc(sizeof(s_pointer_hash_data) * 8912);
   }
 
   // setup GUI
@@ -469,7 +472,7 @@ EXPORT HRESULT __fastcall d3d9_hook(void* device, RECT* source_rect, RECT* dest_
     return utils::call_fastcall64<HRESULT, RECT*, RECT*, HWND, void*>(gen_internal->decrypt_asset(global->d3d9_hook_trp), device, source_rect, dest_rect, window_override, region);
 
   IDirect3DStateBlock9* state_block = render->begin();
-  {
+  if(state_block != nullptr){
     rijin->d3d9_input(render);
     rijin->d3d9_hook_game_specific(render);
 
@@ -477,8 +480,8 @@ EXPORT HRESULT __fastcall d3d9_hook(void* device, RECT* source_rect, RECT* dest_
       render->draw_watermark(global->gui_font, !utils::is_in_game() || global->menu_open);
 
     rijin->d3d9_hook_ui(render);
+    render->end(state_block);
   }
-  render->end(state_block);
 
   kernel_time_24h_close();
 

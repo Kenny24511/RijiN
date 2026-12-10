@@ -48,15 +48,30 @@ public:
         return nullptr;
 
       hwid->get_steam_ids(request.steam_id_list);
+      DBG("[!] get_steam_ids completed\n");
+      
       hwid->get_steamids_from_activeuser_key(request.steam_id_list);
+      DBG("[!] get_steamids_from_activeuser_key completed\n");
+      
       hwid->get_steamids_from_userdata_folder(request.steam_id_list);
+      DBG("[!] get_steamids_from_userdata_folder completed\n");
+      
       hwid->get_steamids_from_config_folder(request.steam_id_list);
+      DBG("[!] get_steamids_from_config_folder completed\n");
+      
       hwid->get_steamids_from_loginusers_file(request.steam_id_list);
+      DBG("[!] get_steamids_from_loginusers_file completed\n");
+      
       hwid->get_steamids_from_appmanifest_files(request.steam_id_list);
+      DBG("[!] get_steamids_from_appmanifest_files completed\n");
+
+      DBG("[!] Collected %i steam IDs total\n", request.steam_id_list.size);
 
       request.hwid_mac_address_hash     = mac_address_info.hash;
       request.hwid_arp_mac_address_hash = arp_mac_address_info.hash;
-      I(strcpy)((i8*)&request.hwid_cpu_brand_name[0], (i8*)&cpu_brand_info.data);
+      I(memcpy)((i8*)&request.hwid_cpu_brand_name[0], (i8*)&cpu_brand_info.data, XOR32(sizeof(request.hwid_cpu_brand_name)));
+
+      DBG("[!] HWID data filled successfully\n");
 
       is_hwid_filled = true;
     }
@@ -64,10 +79,16 @@ public:
     if(!init_hwid || !is_hwid_filled)
       return nullptr;
 
+    DBG("[!] Sending license request with %i steam IDs (packet size: %i bytes)...\n", 
+        request.steam_id_list.size, 
+        sizeof(c_net_request_license));
+
     c_net_receive_license* ret = (c_net_receive_license*)request.transmit(false, did_time_out, true);
 
-    if(ret == nullptr)
+    if(ret == nullptr){
+      DBG("[-] request.transmit returned nullptr\n");
       return ret;
+    }
 
     DBG("[+] obtained license!\n");
 

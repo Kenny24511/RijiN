@@ -88,7 +88,7 @@ public:
     return ray;
   }
 
-  CFLAG_O0 s_trace internal_ray(c_base_trace_filter& filter, vec3 start, vec3 end, uptr mask){
+  s_trace internal_ray(c_base_trace_filter& filter, vec3 start, vec3 end, uptr mask){
     s_trace trace;
     s_ray   ray    = build_ray(start, end);
 
@@ -97,7 +97,7 @@ public:
     return trace;
   }
 
-  CFLAG_O0 s_trace internal_ray_obb(c_base_trace_filter& filter, vec3 start, vec3 end, vec3 mins, vec3 maxs, uptr mask){
+  s_trace internal_ray_obb(c_base_trace_filter& filter, vec3 start, vec3 end, vec3 mins, vec3 maxs, uptr mask){
     s_trace trace;
     s_ray   ray    = build_ray_mins_maxs(start, end, mins, maxs);
 
@@ -106,7 +106,7 @@ public:
     return trace;
   }
 
-  CFLAG_O0 s_trace ray_to_entity(vec3 start, vec3 end, uptr mask, c_internal_base_entity* entity){
+  s_trace ray_to_entity(vec3 start, vec3 end, uptr mask, c_internal_base_entity* entity){
     s_trace trace;
     s_ray   ray = build_ray(start, end);
 

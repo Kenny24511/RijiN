@@ -44,6 +44,7 @@ struct s_current_target_data{
   bool in_water;
   bool performed_trajectory_vis_check; // True when the trajectory vis check was performed.
   bool obb_scan;
+  bool skip_trajectory_check; // Per-target replacement for global->skip_trajectory_check.
   ALWAYSINLINE void dump_info(){
     DBG("\n\n[!] localplayer: %X\tweapon:%X\n[!] Entity:%X\n[!] shoot_pos: %f, %f, %f\n[!] aim_angle: %f, %f, %f\n[!] aim_offset: %f, %f, %f\n[!] aim_point: %f, %f, %f\n[!] target_aim_point: %f, %f, %f\n[!] predicted_pos: %f, %f, %f\n[!] predicted_obb: %f, %f, %f\n[!] proj_min: %f, %f, %f\n[!] proj_max: %f, %f, %f\n[!] travel_time: %f\n[!] proj_speed: %f\n[!] proj_gravity: %f\n", localplayer, wep, entity, shoot_pos.x, shoot_pos.y, shoot_pos.z, aim_angle.x, aim_angle.y, aim_angle.z, aim_offset.x, aim_offset.y, aim_offset.z, aim_point.x, aim_point.y, aim_point.z, target_aim_point.x, target_aim_point.y, target_aim_point.z, predicted_pos.x, predicted_pos.y, predicted_pos.z, predicted_obb.x, predicted_obb.y, predicted_obb.z, proj_min.x, proj_min.y, proj_min.z, proj_max.x, proj_max.y, proj_max.z, travel_time, proj_speed, proj_gravity);
   }
@@ -55,7 +56,9 @@ public:
   c_key_control splash_key_bind;
   c_aimbot_filter_base* filter   = nullptr;
   i32 throwable_target_confirms  = 0;
-  bool is_first_processed_entity = true;
+  bool splash_bot_candidate        = false;
+  // Trajectory simulations the splash bot may spend this tick, shared across every candidate target.
+  i32  splash_point_budget         = 0;
 
   ALWAYSINLINE void destroy_aimbot_filter(){
     if(filter == nullptr)
@@ -87,7 +90,10 @@ public:
   float get_min_hit_chance(float travel_time);
 
   bool calc_travel_time(vec3 shoot_pos, vec3 aim_point, float v, float& time);
-  float get_splash_bot_blast_radius(c_base_weapon* wep);
+  // travel_time >= 0 enables the sticky air-detonation radius ramp: a sticky blown up mid flight has
+  // not finished growing yet, so its blast radius is smaller than the one on the weapon info.
+  float get_splash_bot_blast_radius(c_base_weapon* wep, float travel_time = -1.f);
+  float get_splash_bot_damage_radius(c_base_weapon* wep, float travel_time = -1.f);
 
   bool get_correct_shoot_pos_info(s_current_target_data* proj_ctx, bool skip_trajectory_vis_check, std::string str = "");
   bool calc_gravity_offset(s_current_target_data* proj_ctx, float* travel_time = nullptr);

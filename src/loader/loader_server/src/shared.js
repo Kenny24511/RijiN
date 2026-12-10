@@ -18,6 +18,36 @@ const sync_request   = exports.sync_request;
 const ip_range_check = exports.ip_range_check;
 const crypto         = require('crypto');
 const compressing    = require("compressing");
+const node_path      = require("path");
+
+/* Where the injectable images live: stub, vac bypass, cheat images, dxgidmp.
+   The embedded loader exports RIJIN_CONTENT_DIR = its own folder, so the server never has to crawl the
+   source tree for a dll. Fallbacks keep a standalone/dev server working: current dir if it already holds
+   stub.dll, otherwise the legacy ./bin layout. */
+function _resolve_content_dir(){
+  const env_dir = process.env.RIJIN_CONTENT_DIR;
+  if(env_dir != undefined && env_dir.length != 0 && fs.existsSync(env_dir))
+    return node_path.resolve(env_dir);
+
+  if(fs.existsSync("./stub.dll"))
+    return node_path.resolve(".");
+
+  return node_path.resolve("./bin");
+}
+
+exports.content_dir  = _resolve_content_dir();
+exports.content_path = function(name){
+  return node_path.isAbsolute(name) ? name : node_path.join(exports.content_dir, name);
+};
+
+function _first_existing(candidates){
+  for(const candidate of candidates){
+    if(fs.existsSync(candidate))
+      return candidate;
+  }
+
+  return candidates[0];
+}
 
 var settings         = undefined;
 try{
@@ -64,11 +94,19 @@ exports.max_input_buffer = 25000000; // 25 MB.
 // ms before general cleanup
 exports.housekeeping_ms = 3600000/*1HR*/;
 
-// stub
-exports.stub_location = "./bin/stub.dll";
-exports.stub_location_beta = "./bin/stub_beta.dll";
-exports.dxgidmp64_location = "./bin/dxgidmp/dxgidmp64.exe";
-exports.dxgidmp86_location = "./bin/dxgidmp/dxgidmp86.exe";
+// stub (resolved next to loader.exe)
+exports.stub_location = exports.content_path("stub.dll");
+exports.stub_location_beta = exports.content_path("stub_beta.dll");
+exports.dxgidmp64_location = _first_existing([
+  exports.content_path("dxgidmp64.exe"),
+  exports.content_path("dxgidmp/dxgidmp64.exe"),
+  node_path.resolve("./bin/dxgidmp/dxgidmp64.exe")
+]);
+exports.dxgidmp86_location = _first_existing([
+  exports.content_path("dxgidmp86.exe"),
+  exports.content_path("dxgidmp/dxgidmp86.exe"),
+  node_path.resolve("./bin/dxgidmp/dxgidmp86.exe")
+]);
 exports.cloud_configs_location = "./cloud";
 exports.cloud_configs_cache_location = "./cloud/sessions.dat";
 exports.session_iden_cache_location = "./cloud/sessions_iden.dat";

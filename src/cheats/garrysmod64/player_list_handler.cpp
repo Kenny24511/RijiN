@@ -388,7 +388,7 @@ bool c_player_list_handler::fetch_player_data(){
   if(temp_download_buffer == nullptr)
     return false;
 
-  return false::cloud::download(PLAYER_LIST_CONFIG_ID, temp_download_buffer, TEMP_DOWNLOAD_BUFFER_SIZE, PLAYER_LIST_CONFIG_VERSION, true, &download_buffer_len);
+  return cloud::download(PLAYER_LIST_CONFIG_ID, temp_download_buffer, TEMP_DOWNLOAD_BUFFER_SIZE, PLAYER_LIST_CONFIG_VERSION, true, &download_buffer_len);
 }
 
 bool c_player_list_handler::save_player_data(){

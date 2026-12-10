@@ -86,7 +86,7 @@ inline bool dump_classid(hl_client* client){
   if(c == nullptr)
     return false;
 
-  bool non_zero = false;
+  i32 count = 0;
   for(; c; c  = c->next){
     if(c->table == nullptr)
       continue;
@@ -94,14 +94,13 @@ inline bool dump_classid(hl_client* client){
     if(c->name == nullptr)
       continue;
 
-    if(c->id == 0)
-      continue;
-
+    // Dump all classes, even with id=0
     utils::write_to_file("classids.log", "%s = %i,", utils::c_happy_str(c->name).c_str(), c->id);
-    non_zero = true;
+    count++;
   }
 
-  return non_zero;
+  // Return true if we dumped at least one class
+  return count > 0;
 }
 
 i32 __stdcall dumper(){
@@ -133,7 +132,7 @@ i32 __stdcall dumper(){
   }
   utils::write_to_file("netvar.json", "]");
 
-  MessageBoxW(0, L"Success!\nNothing went wrong... Check the game directory for the netvar.json file and dont forget to the remove the last comma in the json table\nPress OK to start the ClassID dumping!\nPress the HOME key.", L"Success!", 0);
+  MessageBoxW(0, L"Success!\nNothing went wrong... Check the game directory for the netvar.json file and dont forget to the remove the last comma in the json table\nPress OK to start the ClassID dumping!\nPress the HOME key when you are IN-GAME (not in menu).", L"Success!", 0);
   while(true){
 
     if(!GetAsyncKeyState(VK_HOME)){
@@ -141,12 +140,20 @@ i32 __stdcall dumper(){
       continue;
     }
 
+    // Get fresh client class list
+    client_class* test_c = client->get_all_classes();
+    if(test_c == nullptr){
+      MessageBoxW(0, L"Error: get_all_classes() returned NULL!\nTry again when you are in-game.", L"Error", 0);
+      continue;
+    }
+
     if(dump_classid(client)){
-      MessageBoxW(0, L"Success!\nClassids were dumped!", L"Success", 0);
+      MessageBoxW(0, L"Success!\nClassids were dumped to classids.log in game directory!", L"Success", 0);
       break;
     }
-    else
-      MessageBoxW(0, L"Failed to properly dump classids!", L"Error", 0);
+    else{
+      MessageBoxW(0, L"Failed to properly dump classids!\nMake sure you are IN-GAME (not in menu) and try again.", L"Error", 0);
+    }
   }
   return 0;
 }

@@ -15,7 +15,7 @@ bool utils::get_module_info_from_address_space(uptr addr, MODULEENTRY32* entry){
   #endif
   
   // is address in our cheat page
-  if(addr >= base_address_start && addr <= base_address_end){
+  if(base_address_start != 0 && addr >= base_address_start && addr <= base_address_end){
     strcpy(entry->szModule, XOR("this"));
     entry->modBaseAddr = base_address_start;
     entry->modBaseSize = base_address_end - base_address_start;

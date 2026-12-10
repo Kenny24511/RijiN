@@ -267,14 +267,11 @@ public:
   }
 
   void end(IDirect3DStateBlock9* state_block){
+    if(state_block == nullptr)
+      return;
 
     // Render stuff..
     flush_to_gpu();
-
-    if(state_block == nullptr){
-      assert(false && "Uh, no state_block\n");
-      return;
-    }
 
     if(device != nullptr)
       device->SetRenderState(D3DRS_SRGBWRITEENABLE, true);

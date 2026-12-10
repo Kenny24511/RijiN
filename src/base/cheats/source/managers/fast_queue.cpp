@@ -17,7 +17,6 @@ u32 c_base_fast_queue::think(u32 ping, u32 pop_id){
   u32 name_hash = HASH_RT(pop_name);
   switch(name_hash){
     default:{
-      DBG("[-] Unknown region: \"%s\" %i\n", pop_name, ping);
       break;
     }
     case HASH("ams"):
@@ -29,6 +28,8 @@ u32 c_base_fast_queue::think(u32 ping, u32 pop_id){
       break;
     }
     case HASH("fra"):
+    case HASH("dfra"):
+    case HASH("fsn"):
     {
       if(settings->block_frankfurt_germany)
         return get_blacklist_ping();
@@ -36,6 +37,7 @@ u32 c_base_fast_queue::think(u32 ping, u32 pop_id){
       break;
     }
     case HASH("lhr"):
+    case HASH("dlhr"):
     {
       if(settings->block_heathrow_uk)
         return get_blacklist_ping();
@@ -67,6 +69,7 @@ u32 c_base_fast_queue::think(u32 ping, u32 pop_id){
     }
     case HASH("sto"):
     case HASH("sto2"):
+    case HASH("dsto"):
     {
       if(settings->block_stockholm_sweden)
         return get_blacklist_ping();
@@ -95,6 +98,7 @@ u32 c_base_fast_queue::think(u32 ping, u32 pop_id){
       break;
     }
     case HASH("vie"):
+    case HASH("dvie"):
     {
       if(settings->block_vienna_austria)
         return get_blacklist_ping();
@@ -125,6 +129,7 @@ u32 c_base_fast_queue::think(u32 ping, u32 pop_id){
       break;
     }
     case HASH("dxb"):
+    case HASH("dfjr"):
     {
       if(settings->block_dubai_uae)
         return get_blacklist_ping();
@@ -312,6 +317,7 @@ u32 c_base_fast_queue::think(u32 ping, u32 pop_id){
       break;
     }
     case HASH("syd"):
+    case HASH("gum"):
     {
       if(settings->block_australia)
         return get_blacklist_ping();

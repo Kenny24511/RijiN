@@ -21,7 +21,7 @@
     #define DBG(...){}
   #endif
 #else
-  #if defined(DEV_MODE)
+  #if defined(DEV_MODE) && defined(VERBOSE_DEV_LOGS)
   #if defined(__x86_64__)
     typedef void (__fastcall* warning_fn)(const i8* text, ...);
   #else
@@ -46,11 +46,13 @@
   }
 
   #define DBG(_f, ...) { \
-    get_warning_fn()(_f, ##__VA_ARGS__); \
+    warning_fn _w = get_warning_fn(); \
+    if(_w) _w(_f, ##__VA_ARGS__); \
   }
 
   #define DBG_STAGING(_f, ...) { \
-    get_warning_fn()(_f, ##__VA_ARGS__); \
+    warning_fn _w = get_warning_fn(); \
+    if(_w) _w(_f, ##__VA_ARGS__); \
   }
   #else
     #define DBG(_f, ...) {}

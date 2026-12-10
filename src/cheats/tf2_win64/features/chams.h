@@ -955,8 +955,11 @@ public:
         force_viewport_level(FORCE_LEVEL_NONE, &ctx);
     }
 
-    // restore alpha
+    // restore alpha, colour and materials
     global->render_view->set_blend(1.f);
+    global->render_view->set_colour_modulation(colour(255, 255, 255, 255));
+    force_material_override(nullptr);
+    force_viewport_level(FORCE_LEVEL_NONE, &ctx);
 
     return true;
   }
@@ -995,8 +998,11 @@ public:
         force_viewport_level(FORCE_LEVEL_NONE, &ctx);
     }
 
-    // restore alpha
+    // restore alpha, colour and materials
     global->render_view->set_blend(1.f);
+    global->render_view->set_colour_modulation(colour(255, 255, 255, 255));
+    force_material_override(nullptr);
+    force_viewport_level(FORCE_LEVEL_NONE, &ctx);
 
     return true;
   }
@@ -1462,21 +1468,15 @@ public:
         handle_overlay_material(ctx);
       }
 
-      // Visible Chams. (Do not mess with depth)
-      // Bug, maybe? Idk: Fix it or I disable it.
-      // The visible and invisible models are visible.
-      if(false){
-        global->render_view->set_colour_modulation(rgb(255, 64, 32));
-        global->render_view->set_blend(0.2f);
-        force_material_override(material_base_flat); 
-  
-        draw_model(ctx.entity, 0x00000001/*STUDIO_RENDER*/, ctx.type & CHAMS_TYPE_DRAW_CHILDREN);
-  
-        force_material_override(nullptr);
-        global->render_view->set_blend(1.f);
-        global->render_view->set_colour_modulation(rgb(255, 255, 255));
-      }
+      force_material(nullptr, &ctx);
+      force_material_override(nullptr);
+      global->render_view->set_blend(1.f);
+      global->render_view->set_colour_modulation(colour(255, 255, 255, 255));
     }
+
+    force_material_override(nullptr);
+    global->render_view->set_blend(1.f);
+    global->render_view->set_colour_modulation(colour(255, 255, 255, 255));
     running_chams = false;
   }
 
@@ -1667,18 +1667,30 @@ public:
     if(material == nullptr)
       return false;
 
+    if(material == material_base_default ||
+       material == material_base_flat ||
+       material == material_base_selfillum ||
+       material == material_fresnel_overlay ||
+       material == material_wireframe_overlay ||
+       material == material_glow_colour ||
+       material == material_glow_blur_x ||
+       material == material_glow_blur_y ||
+       material == material_halo_add)
+      return true;
+
     i8* material_name = material->get_name();
     if(material_name == nullptr)
       return false;
 
-    u32 name_hash = HASH_RT(material_name);
+    u32 name_hash = HASH_RTL(material_name);
     switch(name_hash){
       default: break;
       case HASH("vgui/white_additive"):
       case HASH("dev/glow_color"):
-      case HASH("_rt_FullFrameFB"):
+      case HASH("_rt_fullframefb"):
       case HASH("mbd1"):
       case HASH("mbf1"):
+      case HASH("mbs1"):
       case HASH("mfo1"):
       case HASH("mwfo1"):
       case HASH("tgb1"):

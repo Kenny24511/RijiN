@@ -20,7 +20,8 @@ EXPORT bool __stdcall rtl_dispatch_exception_hook(EXCEPTION_RECORD* exception_re
     }
   }
   else{
-    utils::on_exception_internal(exception_record, context_frame, XOR("GMOD-64bit"));
+    // TODO: Implement on_exception_internal or remove this call
+    // utils::on_exception_internal(exception_record, context_frame, XOR("GMOD-64bit"));
   }
 
   return utils::call_stdcall<bool, EXCEPTION_RECORD*, CONTEXT*>(gen_internal->decrypt_asset(global->rtl_dispatch_exception_hook_trp), exception_record, context_frame);

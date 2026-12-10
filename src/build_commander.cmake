@@ -41,6 +41,45 @@ else()
   message(FATAL_ERROR "Environment variable \"CODEBASE_MAIN\" must be set, example: F:\\RIJIN\\codebase_main")
 endif()
 
+# Check for git, if it exists then get some info
+find_package (Git)
+if (GIT_FOUND)
+  exec_program(
+    ${GIT_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ARGS "rev-parse --abbrev-ref HEAD"
+    OUTPUT_VARIABLE BUILD_GIT_BRANCH_NAME
+  )
+
+  # any mode but shipping is considered development mode
+  if(NOT BUILD_GIT_BRANCH_NAME MATCHES shipping)
+    set(BUILD_FLAG_DEV_MODE ON)
+  endif()
+
+  # any mode but shipping is considered development mode
+  if(BUILD_GIT_BRANCH_NAME MATCHES staging)
+    set(BUILD_FLAG_DEV_MODE OFF)
+    set(BUILD_FLAG_STAGING_MODE ON)
+    message(STATUS "[!] BUILD_FLAG_STAGING_MODE")
+  endif()
+
+  if(BUILD_FLAG_SHIPPING_TEST MATCHES ON)
+    set(BUILD_FLAG_DEV_MODE OFF)
+  endif()
+
+  if(BUILD_FLAG_DEV_MODE MATCHES ON)
+    set(BUILD_FLAG_USE_SIMD sse2)
+  endif()
+
+  if(BUILD_FLAG_STAGING_MODE MATCHES ON)
+    set(BUILD_FLAG_USE_SIMD sse2)
+  endif()
+else()
+  message(FATAL_ERROR "Git is not installed, you must have git installed.")
+endif()
+
+message(STATUS "${BUILD_GIT_BRANCH_NAME}")
+
 # IMPORTANT!
 # CMake includes a bunch of libraries by default
 # Which causes a issue where libgcc is not included and other random libraries are
@@ -174,6 +213,11 @@ function(cxx_compile)
   endif()
 endfunction()
 
+# Add linker flag to explicitly compile with no standard library
+if(BUILD_FLAG_NO_CRT MATCHES ON)
+  add_linker_flags("-nostdlib")
+endif()
+
 # Let the progrma know we are in debug mode
 if(BUILD_FLAG_DEV_MODE MATCHES ON)
   message(STATUS "BUILDING IN DEVELOPMENT MODE")
@@ -303,16 +347,16 @@ if(BUILD_FLAG_PRESET_MODE MATCHES GEN_SECURE_DLL_NOCRT) # Build with preset chea
   # x * 2;  // Might be optimized to x << 1;
   # x / 4;  // Might be optimized to x >> 2;
 
-  # Riley: Static link any libraries that are left dangling otherwise stub iteration will cause us to look for modules
-  # that do not exist in the executable's memory and that's BAD!!!
-  add_cxx_flags("-static")
-  
+
+  # Linker settings
+  add_linker_flags("-nostdlib") # Explicitly always no STL/CRT
+
   if(BUILD_FLAG_DEV_MODE MATCHES ON)
     add_linker_flags("-Wl,--export-all-symbols,--kill-at,--entry=0,--image-base=0x0") # Export ALL symbols, less strict mangles, no entry point, image base 0
   else()
     add_linker_flags("-Wl,--exclude-all-symbols,--kill-at,--entry=0,--image-base=0x0") # Exclude ALL symbols, less strict mangles, no entry point, image base 0
   endif()
-  
+
   # Default libraries
   add_cxx_lib("-lgcc")      # required for things like chckstk_ms/chckstk_ms
   add_cxx_lib("-lkernel32") # required

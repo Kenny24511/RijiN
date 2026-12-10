@@ -24,7 +24,7 @@ public:
 class c_interface_trace : public c_base_interface_trace{
 public:
 
-  CFLAG_O0 s_trace ray(vec3 start, vec3 end, uptr mask, u32 trace_type = TRACE_EVERYTHING, c_base_entity* ignore_entity = nullptr, u32 custom_trace_filter = 0){
+  s_trace ray(vec3 start, vec3 end, uptr mask, u32 trace_type = TRACE_EVERYTHING, c_base_entity* ignore_entity = nullptr, u32 custom_trace_filter = 0){
     c_trace_filter filter;
     {
       filter.type                = trace_type;
@@ -35,7 +35,7 @@ public:
     return internal_ray(filter, start, end, mask);
   }
 
-  CFLAG_O0 s_trace ray_obb(vec3 start, vec3 end, vec3 mins, vec3 maxs, uptr mask, u32 trace_type = TRACE_EVERYTHING, c_base_entity* ignore_entity = nullptr, u32 custom_trace_filter = 0){
+  s_trace ray_obb(vec3 start, vec3 end, vec3 mins, vec3 maxs, uptr mask, u32 trace_type = TRACE_EVERYTHING, c_base_entity* ignore_entity = nullptr, u32 custom_trace_filter = 0){
     s_ray   ray    = build_ray_mins_maxs(start, end, mins, maxs);
 
     c_trace_filter filter;

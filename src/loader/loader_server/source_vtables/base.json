@@ -417,19 +417,19 @@
     "index": 7
   },
   "get_commands":{
-    "index": 16
+    "index": 17
   },
   "find_command":{
-    "index": 10
+    "index": 11
   },
   "cvar_find_var":{
-    "index": 12
+    "index": 13
   },
   "cvar_set_value_str":{
-    "index": 9
+    "index": 10
   },
   "cvar_set_value_int":{
-    "index": 11
+    "index": 12
   },
   "engine_ray_trace":{
     "index": 4

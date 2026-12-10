@@ -11,11 +11,10 @@ set(BUILD_FLAG_SIMD_NO_TAG  ON)
 set(BUILD_FLAG_PRESET_MODE  EXE)
 set(BUILD_FLAG_RENDER_MODE  D2D1)
 set(BUILD_FLAG_GCS_GUI      ON)
-set(BUILD_FLAG_PROTECT      OFF)
-set(BUILD_FLAG_PROTECT_VM   OFF)
-set(BUILD_FLAG_PROTECT_VMCV OFF)
+set(BUILD_FLAG_PROTECT      ON)
+set(BUILD_FLAG_PROTECT_VM   ON)
+set(BUILD_FLAG_PROTECT_VMCV ON)
 set(BUILD_FLAG_RTP          ON)
-set(BUILD_FLAG_DEV_MODE     ON)
 
 # include build commander
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../build_commander.cmake)
@@ -40,3 +39,16 @@ add_cxx_files("*.cpp")
 
 set_cxx_output_dir("${BUILD_PATH_CODEBASE_MAIN}/build/x64")
 cxx_compile()
+
+# The requireAdministrator manifest has to be embedded after EVERY link, not just once from compile.bat.
+# Without it the exe launches unelevated and the loader cannot touch game handles / steam service.
+set(LOADER_MANIFEST_TOOL "${CMAKE_CURRENT_SOURCE_DIR}/manifest_tool.exe")
+set(LOADER_MANIFEST      "${CMAKE_CURRENT_SOURCE_DIR}/data.manifest")
+if(TARGET loader AND EXISTS "${LOADER_MANIFEST_TOOL}" AND EXISTS "${LOADER_MANIFEST}")
+  # manifest_tool rejects a quoted -outputresource, so resolve the name from the output dir instead.
+  add_custom_command(TARGET loader POST_BUILD
+    COMMAND "${LOADER_MANIFEST_TOOL}" -nologo -manifest "${LOADER_MANIFEST}" -hashupdate "-outputresource:$<TARGET_FILE_NAME:loader>"
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:loader>"
+    COMMENT "Embedding requireAdministrator manifest into loader.exe"
+    VERBATIM)
+endif()

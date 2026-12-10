@@ -532,7 +532,7 @@ u32 c_player_esp::fetch_render_flags(c_player_esp_settings* settings){
   return flags;
 }
 
-CFLAG_O0 void c_player_esp::run(){
+void c_player_esp::run(){
   precache();
   c_base_player* localplayer = utils::localplayer();
   if(localplayer == nullptr)

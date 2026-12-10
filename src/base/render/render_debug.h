@@ -1,8 +1,8 @@
 #pragma once
 #define RENDER_DEBUG_SETUP() if(render_debug == nullptr) render_debug = new c_render_debug; render_debug->render = render;
 
-#define MAX_OBJECTS 32767 * 2
-#define DISPOSE_SLEEP_TIME 1.f
+#define MAX_OBJECTS 2048
+#define DISPOSE_SLEEP_TIME 0.2f
 class c_base_render_debug_obj{
 public:
   virtual ~c_base_render_debug_obj(){
@@ -100,8 +100,10 @@ class c_render_debug{
 public:
   c_render_base*     render;
   void*              ws2_pointer;
-  c_base_render_debug_obj* objects[MAX_OBJECTS]; // Pointers list to render objects we have.
-  c_base_render_debug_obj* object_disposal[MAX_OBJECTS]; // Dead object pointers to be free'd.
+  c_base_render_debug_obj* objects[MAX_OBJECTS] = {}; // Pointers list to render objects we have.
+  c_base_render_debug_obj* object_disposal[MAX_OBJECTS] = {}; // Dead object pointers to be free'd.
+  i32 highest_object_idx = 0;
+  i32 highest_disposal_idx = 0;
   c_font_base* font = nullptr;
 
   void register_ws2(void* p){
@@ -130,19 +132,17 @@ public:
     for(i32 i = 0; i < MAX_OBJECTS; i++){
       if(objects[i] == nullptr){
         objects[i] = obj;
+        if(i >= highest_object_idx)
+          highest_object_idx = i + 1;
         return true;
       }
     }
 
     delete obj;
-    DBG("[-] render_debug object overflow!\n");
     return false;
   }
 
   // Disposal system will wait a certain amount of time before deleting.
-  // This is important in the event d3d hook is multi-threaded. Which in most cases it is.
-  // Though, I haven't had any crashing issues with the time at zero. (Meaning no deletion delay)
-  // Look at the MAX_OBJECTS value to see how much objects can be created at the same time.
   bool add_disposal_object(c_base_render_debug_obj* obj){
     if(obj == nullptr)
       return false;
@@ -152,12 +152,13 @@ public:
     for(i32 i = 0; i < MAX_OBJECTS; i++){
       if(object_disposal[i] == nullptr){
         object_disposal[i] = obj;
+        if(i >= highest_disposal_idx)
+          highest_disposal_idx = i + 1;
         return true;
       }
     }
 
     delete obj;
-    DBG("[-] render_debug cannot safely delete object data! DELETING!!\n");
     return false;
   }
 
@@ -168,7 +169,7 @@ public:
     if(obj->is_disposed)
       return true;
 
-    for(u32 i = 0; i < MAX_OBJECTS; i++){
+    for(i32 i = 0; i < highest_object_idx; i++){
       if(objects[i] == obj){
         add_disposal_object(obj);
         objects[i] = nullptr;
@@ -181,10 +182,9 @@ public:
 
   // Call in d3d hook
   void render_objects(){
-
     process_dispose();
     float time = math::time(false, true);
-    for(i32 i = 0; i < MAX_OBJECTS; i++){
+    for(i32 i = 0; i < highest_object_idx; i++){
       c_base_render_debug_obj* obj = objects[i];
       if(obj == nullptr)
         continue;
@@ -201,33 +201,38 @@ public:
     float time = math::time(false, true);
 
     // Find objects that need to be cleaned up.
-    for(i32 i = 0; i < MAX_OBJECTS; i++){
+    i32 new_highest_obj = 0;
+    for(i32 i = 0; i < highest_object_idx; i++){
       c_base_render_debug_obj* obj = objects[i];
       if(obj == nullptr)
         continue;
 
-      if(obj->life_time > time)
+      if(obj->life_time <= time && !obj->is_disposed){
+        add_disposal_object(obj);
+        objects[i] = nullptr;
         continue;
+      }
 
-      // This should never happen. Maybe it was marked in another thread?
-      if(obj->is_disposed)
-        continue;
-
-      delete_object(obj);
+      new_highest_obj = i + 1;
     }
+    highest_object_idx = new_highest_obj;
 
     // Free the object's memory and remove it from the disposal list.
-    for(i32 i = 0; i < MAX_OBJECTS; i++){
+    i32 new_highest_disp = 0;
+    for(i32 i = 0; i < highest_disposal_idx; i++){
       c_base_render_debug_obj* obj = object_disposal[i];
       if(obj == nullptr)
         continue;
 
-      if(obj->dispose_sleep_time > time)
+      if(obj->dispose_sleep_time <= time){
+        object_disposal[i] = nullptr;
+        delete obj;
         continue;
+      }
 
-      object_disposal[i] = nullptr;
-      delete obj;
+      new_highest_disp = i + 1;
     }
+    highest_disposal_idx = new_highest_disp;
   }
 
   void draw_static_line(vec3 pos1, vec3 pos2, colour col, bool outline){
@@ -302,11 +307,10 @@ public:
   }
 
   void draw_line(vec3 pos1, vec3 pos2, colour col, bool outline, float life_time){
-    c_render_debug_obj_line* line = new c_render_debug_obj_line;
-
     if(col.w <= 0)
       return;
 
+    c_render_debug_obj_line* line = new c_render_debug_obj_line;
     line->pos1      = pos1;
     line->pos2      = pos2;
     line->col       = col;
@@ -317,11 +321,10 @@ public:
   }
 
   void draw_box(vec3 pos, i32 w, i32 h, colour col, bool filled, float life_time){
-    c_render_debug_obj_box* box = new c_render_debug_obj_box;
-
     if(col.w <= 0)
       return;
 
+    c_render_debug_obj_box* box = new c_render_debug_obj_box;
     box->pos       = pos;
     box->w         = w;
     box->h         = h;
@@ -348,11 +351,10 @@ public:
   }
 
   void draw_circle(vec3 pos, float radius, float sides, colour col, bool filled, float life_time){
-    c_render_debug_obj_circle* circle = new c_render_debug_obj_circle;
-
     if(col.w <= 0)
       return;
 
+    c_render_debug_obj_circle* circle = new c_render_debug_obj_circle;
     circle->pos       = pos;
     circle->radius    = radius;
     circle->sides     = sides;

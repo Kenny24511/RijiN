@@ -47,6 +47,21 @@ exports.license_list = [
     "runs_on_stub":       true
   },
   {
+    "requires_access_id": [exports.TF2_LICENSE_ID, exports.MASTER_LICENSE_ID],
+    "disabled":           false,
+    "beta":               false,
+    "name":               "Team Fortress 2 64-bit",
+    "file_name":          "tf2_win64",
+    "target":             "tf_win64.exe",
+    "d3dx":               9,
+    "vac_mode":           true,
+    "appid":              440,
+    "cloud":              true,
+    "cloud_name":         "tf2_win64",
+    "cloud_max_configs":  10,
+    "icon":               "tf2"
+  },
+  {
     "requires_access_id": [exports.GMOD_LICENSE_ID, exports.MASTER_LICENSE_ID],
     "disabled":           false,
     "beta":               false,
@@ -90,21 +105,6 @@ exports.license_list = [
     "cloud_name":         "bg3",
     "cloud_max_configs":  10,
     "icon":               "bg3"
-  },
-  {
-    "requires_access_id": [exports.TF2_LICENSE_ID, exports.MASTER_LICENSE_ID],
-    "disabled":           false,
-    "beta":               false,
-    "name":               "Team Fortress 2 64-bit",
-    "file_name":          "tf2_win64",
-    "target":             "tf_win64.exe",
-    "d3dx":               9,
-    "vac_mode":           true,
-    "appid":              440,
-    "cloud":              true,
-    "cloud_name":         "tf2_win64",
-    "cloud_max_configs":  10,
-    "icon":               "tf2"
   },
   {
     "requires_access_id": [],
@@ -341,7 +341,9 @@ exports.clean_invalid_entries = function(){
     if(entry.runs_on_stub || entry.background_module)
       continue;
 
-    if(fs.existsSync(`./bin/${entry.file_name}_sse2.dll`) || fs.existsSync(`./bin/${entry.file_name}_sse4.2.dll`))
+    if(fs.existsSync(sh.content_path(`${entry.file_name}.dll`)) ||
+       fs.existsSync(sh.content_path(`${entry.file_name}_sse2.dll`)) ||
+       fs.existsSync(sh.content_path(`${entry.file_name}_sse4.2.dll`)))
       continue;
 
     console.log(`No DLL exists for ${entry.name}! Removing from lists`);

@@ -134,7 +134,7 @@ public:
     return utils::internal_virtual_call<vec3&>(offset, this);
   }
 
-  CFLAG_O0 NEVERINLINE i32 get_index(){
+  NEVERINLINE i32 get_index(){
     assert(this != nullptr && "common nullptr catch");
 
     create_offset_hash("get_index");

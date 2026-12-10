@@ -60,131 +60,117 @@ namespace cloud{
     return WXOR(L"UNK");
   }
 
-  inline i32 upload(u32 id, void* in_buffer, u32 len, bool ignore_error = false){
-    u32 current_data_hash = FNV1A_RT((i8*)in_buffer, len);
-
-    // double upload check
-    if(id != 7){
-      if(last_upload_id == id && last_upload_hash == current_data_hash){
-        DBG("[-] cloud::upload already uploaded this configuration\n");
-        return CLOUD_STATUS_ALREADY_DOWNLOADED;
+  inline std::wstring get_config_folder(){
+    wchar_t exe_path[MAX_PATH];
+    memset(exe_path, 0, sizeof(exe_path));
+    if(I(GetModuleFileNameW)(nullptr, exe_path, MAX_PATH)){
+      int last_slash = -1;
+      for(int i = 0; exe_path[i] != L'\0'; i++){
+        if(exe_path[i] == L'\\'){
+          last_slash = i;
+        }
+      }
+      if(last_slash != -1){
+        exe_path[last_slash + 1] = L'\0';
       }
     }
+    std::wstring dir = exe_path;
+    dir += WXOR(L"Rijin");
+    if(!file::does_directory_exist(dir)){
+      file::create_directory(dir);
+    }
+    dir += WXOR(L"\\");
+    return dir;
+  }
 
-    c_net_submit_cloud_config* request = (c_net_submit_cloud_config*)malloc(XOR32(sizeof(c_net_submit_cloud_config)) + len);
-    {
-      request->magic  = XOR32(NET_FRAGMENT_MAGIC);
-      request->cmd    = XOR32(c_net_submit_cloud_config_cmd);
-      request->status = XOR32(NET_FRAGMENT_OK);
-      request->len    = (XOR32(sizeof(c_net_submit_cloud_config)) + len) - XOR32(sizeof(c_net_fragment));
+  inline std::wstring get_config_path(u32 id){
+    std::wstring path = get_config_folder();
+    if(id == 0){
+      path += WXOR(L"default.cfg");
+    }
+    else if(id == 7){
+      path += WXOR(L"playerlist.cfg");
+    }
+    else{
+      path += WXOR(L"config_");
+      wchar_t num[16];
+      memset(num, 0, sizeof(num));
+      u32 temp = id;
+      int idx = 0;
+      wchar_t rev[16];
+      if(temp == 0){
+        rev[idx++] = L'0';
+      }
+      else{
+        while(temp > 0 && idx < 15){
+          rev[idx++] = L'0' + (temp % 10);
+          temp /= 10;
+        }
+      }
+      for(int i = 0; i < idx; i++){
+        num[i] = rev[idx - 1 - i];
+      }
+      num[idx] = L'\0';
+      path += num;
+      path += WXOR(L".cfg");
+    }
+    return path;
+  }
 
-      memcpy(request->config_key, gen_internal->cloud_license_key, XOR32(32));
-
-      request->config_id   = id;
-      request->buffer_len  = len;
-      memcpy(&request->buffer, in_buffer, request->buffer_len);
+  inline i32 upload(u32 id, void* in_buffer, u32 len, bool ignore_error = false){
+    if(in_buffer == nullptr || len == 0){
+      DBG("[-] config::save invalid buffer\n");
+      return 0;
     }
 
-    // send the fragment and free the request buffer
-    c_net_submit_cloud_config_response* response = (c_net_submit_cloud_config_response*)transmit_fragment_internal(request, ignore_error);
-    free(request);
-
-    if(response == nullptr){
-      DBG("[-] cloud::upload failed response error\n");
-      return CLOUD_STATUS_FETCH_FAILED;
+    std::wstring path = get_config_path(id);
+    uptr error = 0;
+    if(!file::write_file(path, in_buffer, len, &error)){
+      DBG("[-] config::save failed to write file: %ls (err: %lu)\n", path.c_str(), error);
+      return 0;
     }
 
-    if(response->status != NET_FRAGMENT_OK){
-      DBG("[-] cloud::upload status != NET_FRAGMENT_OK (%i)\n", response->status);
-      free(response);
-      return CLOUD_STATUS_RESPONSE_CORRUPTION;
-    }
-
-    if(response->ok != true){
-      DBG("[-] cloud::upload ok = false\n");
-      free(response);
-      return CLOUD_STATUS_RESPONSE_CORRUPTION;
-    }
-
-    DBG("[+] cloud::upload success (%i, %X, %i)\n", id, in_buffer, len);
-
-    // set the last upload data
-    last_upload_id    = id;
-    last_upload_hash  = current_data_hash;
-
-    // we set this to tell the downloader that we already have this exact same configuration for this id
-    last_download_id    = id;
-    last_download_hash  = current_data_hash;
-
+    DBG("[+] config::save success: %ls (%i bytes)\n", path.c_str(), len);
     return CLOUD_STATUS_OK;
   }
 
   inline i32 download(u32 id, void* out_buffer, u32 out_max_len, u32 wanted_version_number, bool ignore_error = false, u32* out_response_len = nullptr){
-    assert_private(out_max_len > sizeof(u32));
-    assert_private(out_buffer != nullptr);
-
-    u32 current_data_hash = FNV1A_RT((i8*)out_buffer, out_max_len);
-
-    // double download check
-    if(id != 7){
-      if(last_download_id == id && last_download_hash == current_data_hash){
-        DBG("[-] cloud::download already downloaded this configuration\n");
-        return CLOUD_STATUS_ALREADY_DOWNLOADED;
-      }
+    if(out_buffer == nullptr || out_max_len <= sizeof(u32)){
+      return 0;
     }
 
-    c_net_request_cloud_config request{};
-    {
-      memcpy(&request.config_key, gen_internal->cloud_license_key, XOR32(32));
-
-      request.config_id   = id;
+    std::wstring path = get_config_path(id);
+    if(!file::does_file_exist(path)){
+      DBG("[-] config::load file not found: %ls\n", path.c_str());
+      return 0;
     }
 
-    // send the fragment request
-    c_net_receive_cloud_config* response = (c_net_receive_cloud_config*)request.transmit(ignore_error);
-
-    if(response == nullptr){
-      DBG("[-] cloud::download failed response error\n");
-      return CLOUD_STATUS_FETCH_FAILED;
+    i32 file_len = 0;
+    uptr error = 0;
+    void* buffer = file::read_file(path, file_len, &error);
+    if(buffer == nullptr || file_len <= 0){
+      DBG("[-] config::load failed to read file: %ls\n", path.c_str());
+      return 0;
     }
 
-    if(response->status != NET_FRAGMENT_OK){
-      DBG("[-] cloud::download status != NET_FRAGMENT_OK (%i)\n", response->status);
-      free(response);
-      return CLOUD_STATUS_RESPONSE_CORRUPTION;
+    if((u32)file_len < sizeof(u32) || (u32)file_len > out_max_len){
+      DBG("[-] config::load length mismatch: %i / %i\n", file_len, out_max_len);
+      free(buffer);
+      return 0;
     }
 
-    if(response->buffer_len < sizeof(u32) || response->buffer_len > out_max_len){
-      DBG("[-] cloud::download buffer_len invalid %i/%i\n", response->buffer_len, out_max_len);
-      free(response);
-      return CLOUD_STATUS_LENGTH_MISMATCH;
+    if(*(u32*)buffer != wanted_version_number){
+      DBG("[-] config::load version mismatch: %i != %i\n", *(u32*)buffer, wanted_version_number);
+      free(buffer);
+      return 0;
     }
 
-    if(*(u32*)&response->buffer != wanted_version_number){
-      DBG("[-] cloud::download version number does not match (%i/%i)\n", *(u32*)&response->buffer, wanted_version_number);
-      free(response);
-      return CLOUD_STATUS_VERSION_CHANGE;
-    }
-
+    memcpy(out_buffer, buffer, file_len);
     if(out_response_len != nullptr)
-      *out_response_len = response->buffer_len;
+      *out_response_len = file_len;
 
-    // Finally, copy the transacted buffer into the output buffer
-    memcpy(out_buffer, &response->buffer, response->buffer_len);
-
-    // update the current data hash
-    current_data_hash = FNV1A_RT((i8*)out_buffer, response->buffer_len);
-
-    // set the last download data
-    last_download_id      = id;
-    last_download_hash    = current_data_hash;
-
-    // we set this to tell the uploader that we already have this exact same configuration for this id
-    last_upload_id        = id;
-    last_upload_hash      = current_data_hash;
-
-    DBG("[+] cloud::download success (%i, %X, %i)\n", id, out_buffer, out_max_len);
-    free(response);
+    free(buffer);
+    DBG("[+] config::load success: %ls (%i bytes)\n", path.c_str(), file_len);
     return CLOUD_STATUS_OK;
   }
 

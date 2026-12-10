@@ -40,16 +40,7 @@ public:
 
   // Unloading should only be possible on debug builds
   ALWAYSINLINE bool should_unload(){
-#if defined(DEV_MODE)
-    static bool unload = false;
-
-    if(input_system->held(VK_END) || input_system->held(VK_DELETE))
-      unload = true;
-
-    return unload;
-#else
     return false;
-#endif
   }
 
   ALWAYSINLINE bool unload(){

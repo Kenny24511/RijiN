@@ -359,7 +359,7 @@ bool c_projectile_aimbot::calc_travel_time(vec3 shoot_pos, vec3 aim_point, float
   return true;
 }
 
-float c_projectile_aimbot::get_splash_bot_blast_radius(c_base_weapon* wep){
+float c_projectile_aimbot::get_splash_bot_blast_radius(c_base_weapon* wep, float travel_time){
   if(wep == nullptr)
     return 0.f;
 
@@ -370,9 +370,43 @@ float c_projectile_aimbot::get_splash_bot_blast_radius(c_base_weapon* wep){
   if(wep->is_sticky_launcher()){
     if(auto_sticky->is_active())
       blast_radius *= (auto_sticky->get_blast_radius_ratio() / 100.f);
+
+    // Air detonation ramp: the engine scales the radius from tf_sticky_airdet_radius to the full one
+    // between tf_grenadelauncher_livetime and livetime + tf_sticky_radius_ramp_time.
+    if(travel_time >= 0.f && global->tf_sticky_airdet_radius != nullptr && global->tf_sticky_radius_ramp_time != nullptr && global->tf_grenadelauncher_livetime != nullptr){
+      float live   = math::biggest(global->tf_grenadelauncher_livetime->flt, 0.f);
+      float ramp   = math::biggest(global->tf_sticky_radius_ramp_time->flt, 0.01f);
+      float airdet = math::clamp(global->tf_sticky_airdet_radius->flt, 0.f, 1.f);
+      float ratio  = math::clamp((travel_time - live) / ramp, 0.f, 1.f);
+
+      blast_radius *= airdet + (1.f - airdet) * ratio;
+    }
   }
 
   return blast_radius;
+}
+
+// TF2 radius damage falls off linearly from base damage at the center to 0 at the blast radius.
+// We approximate the effective radius for a requested minimum damage so splash points that only
+// tickle the target get rejected before we ever cast a trajectory at them.
+float c_projectile_aimbot::get_splash_bot_damage_radius(c_base_weapon* wep, float travel_time){
+  float radius = get_splash_bot_blast_radius(wep, travel_time);
+  if(radius <= 0.f)
+    return 0.f;
+
+  if(global->aimbot_settings == nullptr)
+    return radius;
+
+  float min_damage = global->aimbot_settings->splash_min_damage;
+  if(min_damage <= 0.f)
+    return radius;
+
+  ctf_weapon_info* wep_info = wep->get_weapon_info();
+  if(wep_info == nullptr || wep_info->damage <= 0.f)
+    return radius;
+
+  float ratio = 1.f - math::clamp(min_damage / wep_info->damage, 0.f, 0.9f);
+  return radius * ratio;
 }
 
 bool c_projectile_aimbot::get_correct_shoot_pos_info(s_current_target_data* proj_ctx, bool skip_trajectory_vis_check, std::string str){
@@ -901,7 +935,7 @@ bool c_projectile_aimbot::predict_evasion(s_current_target_data* proj_ctx, bool 
   if(!get_correct_shoot_pos_info(proj_ctx, false, XOR("c_projectile_aimbot::predict_evasion")))
     return false;
 
-  #if defined(DEV_MODE) || defined(STAGING_MODE)
+  #if (defined(DEV_MODE) || defined(STAGING_MODE)) && defined(VERBOSE_DEV_RENDER)
     const float show_time = 1.f;
     //render_debug->draw_3dbox(avg_origin, proj_ctx->entity->obb_mins(), proj_ctx->entity->obb_maxs(), proj_ctx->entity->get_abs_angles(), colour(255, 255, 255, 64), colour(0, 0, 0, 64), show_time);
     render_debug->draw_text(avg_origin, colour(255, 255, 255, 255), XOR("predict_evasion"), 1, show_time);
@@ -932,9 +966,18 @@ bool c_projectile_aimbot::predict_splash_damage(s_current_target_data* proj_ctx)
     return false;
 
   //(vec3 pos, colour face_col, i8* text, i32 offset, float life_time)
-  global->skip_trajectory_check = false;
+  proj_ctx->skip_trajectory_check = false;
   if(is_projectile_trajectory_point_visible(proj_ctx, PROJ_TRAJECTORY_SPLASH_BOT_TEST)){
-    global->skip_trajectory_check = true;
+    proj_ctx->skip_trajectory_check = true;
+
+    // The splash point is already validated by a full trajectory cast. Hit-chance is derived from
+    // the target's turn delta and would only cancel a shot we know connects.
+    if(proj_ctx->entity->is_player()){
+      c_player_data* data = utils::get_player_data(proj_ctx->entity->get_index());
+      if(data != nullptr)
+        data->bypass_hit_chance = true;
+    }
+
     return true;
   }
 
@@ -1108,7 +1151,7 @@ bool c_projectile_aimbot::get_best_aim_point(s_current_target_data* proj_ctx){
     return false;
 
   proj_ctx->obb_scan            = false;
-  global->skip_trajectory_check = false;
+  proj_ctx->skip_trajectory_check = false;
 
   // If we're using the wrangler. Ensure the sentry can also see it.
   // On the server it will lock on to players once you "hit" their bounding box and it'll force the sentry to aim at the center of the bounding box.
@@ -1155,7 +1198,7 @@ bool c_projectile_aimbot::get_best_aim_point(s_current_target_data* proj_ctx){
 }
 
 bool c_projectile_aimbot::is_projectile_trajectory_point_visible(s_current_target_data* proj_ctx, i32 flags){
-  if(global->skip_trajectory_check || !performs_trajectory_cast(proj_ctx))
+  if(proj_ctx->skip_trajectory_check || !performs_trajectory_cast(proj_ctx))
     return true;
 
   vec3 old_abs_origin = proj_ctx->entity->get_abs_origin();
@@ -1184,7 +1227,7 @@ bool c_projectile_aimbot::is_projectile_trajectory_point_visible(s_current_targe
 }
 
 bool c_projectile_aimbot::is_projectile_trajectory_visible(s_current_target_data* proj_ctx, i32 flags){
-  if(global->skip_trajectory_check || !performs_trajectory_cast(proj_ctx))
+  if(proj_ctx->skip_trajectory_check || !performs_trajectory_cast(proj_ctx))
     return true;
 
   vec3 old_abs_origin = proj_ctx->entity->get_abs_origin();
@@ -1210,15 +1253,11 @@ bool c_projectile_aimbot::is_projectile_trajectory_visible(s_current_target_data
     return false;
   }
 
-  if(ctx.tr.hit_entity != nullptr){
-    proj_ctx->entity->set_abs_origin(old_abs_origin);
-    return on_projectile_trajectory_hit(proj_ctx, &ctx.tr, flags);
-  }
-  else
-    DBG("[-] is_projectile_trajectory_visible failed to hit target entity! Increase prediction size or review aim point!\n");
-
+  // A projectile that lands on world geometry still produced a real impact point, and for splash
+  // weapons that impact is exactly the shot we want. Requiring an entity hit here meant a target
+  // behind cover never reached the hit handler, so the splash bot could not fire at all.
   proj_ctx->entity->set_abs_origin(old_abs_origin);
-  return false;
+  return on_projectile_trajectory_hit(proj_ctx, &ctx.tr, flags);
 }
 
 bool c_projectile_aimbot::on_projectile_trajectory_hit(s_current_target_data* proj_ctx, s_trace* tr, i32 flags){
@@ -1229,7 +1268,8 @@ bool c_projectile_aimbot::on_projectile_trajectory_hit(s_current_target_data* pr
     return false;
 
   // Sticky launcher hack done.
-  float blast_radius     = get_splash_bot_blast_radius(proj_ctx->wep);
+  // travel_time is already resolved by the caller, so the sticky air-detonation ramp applies here too.
+  float blast_radius     = get_splash_bot_damage_radius(proj_ctx->wep, proj_ctx->travel_time);
   if(flags & PROJ_TRAJECTORY_SPLASH_BOT_TEST){
     if(!utils::is_in_blast_range(proj_ctx->entity, proj_ctx->predicted_pos, tr->end, blast_radius)) // 04.3.2024 removed the (* 0.88) mod
       return false;
@@ -1239,7 +1279,7 @@ bool c_projectile_aimbot::on_projectile_trajectory_hit(s_current_target_data* pr
       type = EXPLOSION_DEMO;
     else if(proj_ctx->wep->is_throwables())
       type = EXPLOSION_THROWABLE;
-    else if(type == proj_ctx->wep->is_scorch_shot())
+    else if(proj_ctx->wep->is_scorch_shot())
       type = EXPLOSION_PYRO;
 
     vec3 pos;
@@ -1306,7 +1346,7 @@ bool c_projectile_aimbot::on_projectile_trajectory_hit(s_current_target_data* pr
 }
 
 bool c_projectile_aimbot::process_splash_bot(s_trace* tr, s_current_target_data* proj_ctx, i32 flags){
-  if(!is_first_processed_entity)
+  if(!splash_bot_candidate)
     return false;
 
   if(!global->aimbot_settings->splash_bot)
@@ -1359,14 +1399,35 @@ bool c_projectile_aimbot::process_splash_bot(s_trace* tr, s_current_target_data*
      This works really well without making the splash bot 'bad'. 
   */
 
-  i32 max_points = (i32)math::round((float)math::smallest(MAX_ENTITY_DATA_SPLASH_POINTS, splash_point_count));
+  float point_limit_f = math::clamp(global->aimbot_settings->splash_bot_max_points, 1.f, (float)MAX_ENTITY_DATA_SPLASH_POINTS);
+  i32   point_limit   = (i32)math::round(point_limit_f);
+  i32   max_points    = point_limit < splash_point_count ? point_limit : splash_point_count;
   if(max_points <= 0)
     return false;
 
-  float splash_radius = get_splash_bot_blast_radius(proj_ctx->wep);
-  vec3  correct_aim_angle;
+  // Full blast radius only tells us "it can reach". Damage radius tells us "it is worth it".
+  float splash_radius = get_splash_bot_damage_radius(proj_ctx->wep);
+  float max_radius    = get_splash_bot_blast_radius(proj_ctx->wep);
+
+  // A sticky that is blown up mid flight has not finished growing, so its radius is a function of the
+  // time the projectile will spend in the air. That is only known per candidate.
+  const bool radius_grows_with_flight = proj_ctx->wep->is_sticky_launcher();
+
+  // Keep the direct aim point around: the loop overwrites it on every attempt and a failed scan
+  // must not leave the caller aiming at the last (rejected) splash point.
+  vec3 original_aim_point        = proj_ctx->aim_point;
+  vec3 original_target_aim_point = proj_ctx->target_aim_point;
+
+  // Radius damage falls off linearly with the distance from the blast to the body, so the strongest
+  // point is the one closest to the predicted OBB. The cached list is sorted by distance to the entity
+  // origin, which is a good proxy but not the real metric; keep the best validated point instead of
+  // taking the first one that passes.
+  i32   best_point    = -1;
+  float best_dist_sqr = 1e30f;
+
   for(i32 i = 0; i < max_points; i++){
-    if(!utils::is_in_blast_range(proj_ctx->entity, proj_ctx->predicted_pos, splash_points[i], splash_radius))
+    // Coarse reject on the full radius before any shoot position math.
+    if(!utils::is_in_blast_range(proj_ctx->entity, proj_ctx->predicted_pos, splash_points[i], max_radius))
       continue;
 
     proj_ctx->aim_point        = splash_points[i];
@@ -1378,18 +1439,79 @@ bool c_projectile_aimbot::process_splash_bot(s_trace* tr, s_current_target_data*
     if(!calc_travel_time(proj_ctx->proj_shoot_pos, proj_ctx->aim_point, proj_ctx->proj_speed, proj_ctx->travel_time))
       continue;
 
+    float point_radius = splash_radius;
+    if(radius_grows_with_flight)
+      point_radius = get_splash_bot_damage_radius(proj_ctx->wep, proj_ctx->travel_time);
+
+    // point_radius only ranks the candidates. The hard gate stays on the full blast radius: a spot
+    // where every surface sits outside the 50% damage radius still takes splash damage and is a
+    // perfectly good shot, and rejecting it is how the bot ends up refusing to fire at all.
+    if(!utils::is_in_blast_range(proj_ctx->entity, proj_ctx->predicted_pos, splash_points[i], max_radius))
+      continue;
+
     if(proj_ctx->proj_gravity > 0.f){
       if(!calc_gravity_offset(proj_ctx))
         continue;
     }
 
-    global->skip_trajectory_check = false;
-    if(is_projectile_trajectory_point_visible(proj_ctx, PROJ_TRAJECTORY_SPLASH_BOT_TEST))
-      return true;
+    proj_ctx->skip_trajectory_check = false;
 
-    //splash_bot_reduction *= 0.75f;
+    // One trajectory simulation per candidate is the expensive part of the splash scan. Share a hard
+    // per tick budget between every target so a full server can never stall the aimbot.
+    if(splash_point_budget <= 0)
+      break;
+
+    splash_point_budget--;
+
+    if(!is_projectile_trajectory_point_visible(proj_ctx, PROJ_TRAJECTORY_SPLASH_BOT_TEST))
+      continue;
+
+    float dist_sqr = (splash_points[i] - proj_ctx->predicted_obb).length_sqr();
+    if(dist_sqr < best_dist_sqr){
+      best_dist_sqr = dist_sqr;
+      best_point    = i;
+    }
+
+    // Already inside the near-center band: nothing left to gain from more simulations.
+    float centre = point_radius * 0.35f;
+    if(dist_sqr <= (centre * centre))
+      break;
   }
-  return false;
+
+  if(best_point < 0){
+    proj_ctx->aim_point        = original_aim_point;
+    proj_ctx->target_aim_point = original_target_aim_point;
+    return false;
+  }
+
+  // The loop left the context on the last tested candidate; re-apply the winner.
+  proj_ctx->aim_point        = splash_points[best_point];
+  proj_ctx->target_aim_point = proj_ctx->aim_point;
+
+  if(!get_correct_shoot_pos_info(proj_ctx, true) ||
+     !calc_travel_time(proj_ctx->proj_shoot_pos, proj_ctx->aim_point, proj_ctx->proj_speed, proj_ctx->travel_time)){
+    proj_ctx->aim_point        = original_aim_point;
+    proj_ctx->target_aim_point = original_target_aim_point;
+    return false;
+  }
+
+  if(proj_ctx->proj_gravity > 0.f){
+    if(!calc_gravity_offset(proj_ctx)){
+      proj_ctx->aim_point        = original_aim_point;
+      proj_ctx->target_aim_point = original_target_aim_point;
+      return false;
+    }
+  }
+
+  // Validated by trajectory + blast geometry: the turn-delta based hit-chance metric has
+  // nothing to say about a shot that cannot miss.
+  if(proj_ctx->entity->is_player()){
+    c_player_data* data = utils::get_player_data(proj_ctx->entity->get_index());
+    if(data != nullptr)
+      data->bypass_hit_chance = true;
+  }
+
+  return true;
 }
 
 bool c_projectile_aimbot::get_target(c_base_entity*& target, vec3& aim_point, s_current_target_data& td){
@@ -1414,7 +1536,8 @@ bool c_projectile_aimbot::get_target(c_base_entity*& target, vec3& aim_point, s_
     return false;
 
   {
-    is_first_processed_entity = true;
+    splash_point_budget = 256;
+
     for(u32 i = target_list->get_loop_start_index(); i <= target_list->get_loop_end_index(); i++){
       i32 index = target_list->get_sorted_target_index(i);
       if(index == global->localplayer_index)
@@ -1438,28 +1561,33 @@ bool c_projectile_aimbot::get_target(c_base_entity*& target, vec3& aim_point, s_
       target_data->entity         = entity;
       target_data->old_abs_origin = entity->get_abs_origin();
       target_data->performed_trajectory_vis_check = false;
+      target_data->skip_trajectory_check          = false;
 
       if(!should_predict_entity(target_data))
         continue;
 
+      // Splash scanning costs a full trajectory simulation per point, so only the entity that is
+      // being resolved right now may run it. Previously this was a single flag for the whole loop,
+      // so one rejected entity (out of range, dormant, failed sanity) disabled the splash bot for
+      // every other target on that tick.
+      splash_bot_candidate = true;
+
       if(!filter->sanity((s_lc_record*)target_data, entity)){
-        is_first_processed_entity = false;
+        splash_bot_candidate = false;
         entity->set_abs_origin(target_data->old_abs_origin);
         continue;
       }
 
       if(!filter->handle((s_lc_record*)target_data, entity)){
-        is_first_processed_entity = false;
+        splash_bot_candidate = false;
         entity->set_abs_origin(target_data->old_abs_origin);
         continue;
       }
 
-      if(filter->store((s_lc_record*)target_data, entity)){
-        is_first_processed_entity = false;
+      if(filter->store((s_lc_record*)target_data, entity))
         memcpy(&td, target_data, sizeof(s_current_target_data));
-      }
 
-      is_first_processed_entity = false;
+      splash_bot_candidate = false;
       entity->set_abs_origin(target_data->old_abs_origin);
     }
 
@@ -1505,8 +1633,29 @@ bool c_projectile_aimbot::should_release_weapon(c_base_player* target, vec3 shoo
     return localplayer->can_huntsman_kill(target) || weapon->charge_begin_time() > 0.f && !(global->original_cmd.buttons & IN_ATTACK) && global->aimbot_settings->aim_mode_on_attack;
   }
   else if(weapon->is_sticky_launcher()){
-    float charge_time     = (globaldata->cur_time - weapon->charge_begin_time());
-    return weapon->charge_begin_time() > 0.f && charge_time > 0.f;
+    if(weapon->charge_begin_time() <= 0.f)
+      return false;
+
+    // This used to dump the charge on the very first tick it started, so every charged sticky
+    // landed short. Only let go once the current charge can actually reach the aim point.
+    vec3  aim_angle  = math::calc_view_angle(shoot_pos, aim_point);
+    float proj_speed = weapon->get_projectile_speed(aim_angle);
+    if(proj_speed <= 0.f)
+      return false;
+
+    float gravity = weapon->get_projectile_gravity() * global->sv_gravity->flt;
+    if(gravity <= 0.f)
+      return true;
+
+    vec3  delta  = aim_point - shoot_pos;
+    float dist2d = vec3(delta.x, delta.y, 0.f).length();
+
+    // Velocity margin: drag plus one tick of latency eats into the tail of the range.
+    float speed = proj_speed * 0.98f;
+    float v2    = speed * speed;
+    float root  = v2 * v2 - gravity * (gravity * dist2d * dist2d + 2.f * delta.z * v2);
+
+    return root >= 0.f;
   }
   else if(weapon->is_loose_cannon()){
     vec3  aim_angle   = math::calc_view_angle(shoot_pos, aim_point);
@@ -1530,7 +1679,14 @@ bool c_projectile_aimbot::should_release_weapon(c_base_player* target, vec3 shoo
 
     // Since loose cannon balls don't explode on impact. They'll pass through the sentry, dispenser or teleporter.
     // Make it so it'll only shoot if the cannon ball is going to blow up next to the object.
-    if(global->aimbot_settings->double_donk_above_ms > 0.f && charge_time > 0.f && time_to_hit <= (global->aimbot_settings->double_donk_above_ms / 1000.f) && target->is_player() || charge_time > 0.f && charge_time >= reach_time - math::ticks_to_time(1))
+    bool double_donk = global->aimbot_settings->double_donk_above_ms > 0.f
+      && target->is_player()
+      && charge_time > 0.f
+      && time_to_hit <= (global->aimbot_settings->double_donk_above_ms / 1000.f);
+
+    bool charge_reaches = charge_time > 0.f && charge_time >= reach_time - math::ticks_to_time(1);
+
+    if(double_donk || charge_reaches)
       return true;
 
     // If we gotta charge and where no longer attacking with (auto shoot disabled or on_attack aim mode) then return true.
@@ -1868,6 +2024,11 @@ bool c_projectile_aimbot::crithack_force_wrapper(bool b){
 bool c_projectile_aimbot::run(){
   found_sentry         = false;
   sentry_fires_rockets = false;
+
+  // The rocket jumper owns the view angles and the attack button while its tick sequence runs.
+  if(auto_rocket_jumper->is_performing_jump)
+    return false;
+
   if(global->aimbot_settings == nullptr)
     return false;
 
@@ -2037,7 +2198,9 @@ bool c_projectile_aimbot::run(){
   if(!weapon->is_release_weapon()){
     global->current_cmd->view_angles = aim_angle;
 
-    if(should_auto_shoot()){
+    // Double tap rejects the shot during the shift tick: pressing attack there burns the command
+    // and produces no projectile at all.
+    if(should_auto_shoot() && !double_tap->is_shifting){
       global->current_cmd->buttons |= IN_ATTACK;
       if(weapon->is_wrangler() && sentry_fires_rockets && math::abs(allow_rocket_fire_time - math::time()) > 5.0f)
           global->current_cmd->buttons |= IN_ATTACK2;
@@ -2065,7 +2228,7 @@ bool c_projectile_aimbot::run(){
       will_fire = true;
     }
     else{
-      if(should_auto_shoot())
+      if(should_auto_shoot() && !double_tap->is_shifting)
         global->current_cmd->buttons |= IN_ATTACK;
     }
   }

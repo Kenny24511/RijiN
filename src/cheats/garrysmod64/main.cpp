@@ -87,6 +87,20 @@ bool setup(void* device){
     global->global_data         = gen_internal->get_pkg(HASH("globaldata"));
     global->client_state        = gen_internal->get_pkg(HASH("client_state"));
 
+    // Debug: Print globaldata pointer and first few values
+    DBG("[!] globaldata pointer: %p\n", global->global_data);
+    if(global->global_data != nullptr){
+      DBG("[!] globaldata->real_time: %f\n", globaldata->real_time);
+      DBG("[!] globaldata->frame_count: %i\n", globaldata->frame_count);
+      DBG("[!] globaldata->cur_time: %f\n", globaldata->cur_time);
+      DBG("[!] globaldata->max_clients: %i\n", globaldata->max_clients);
+      DBG("[!] globaldata->tick_count: %i\n", globaldata->tick_count);
+      DBG("[!] globaldata->interval_per_tick: %f\n", globaldata->interval_per_tick);
+    }
+    else{
+      DBG("[!] ERROR: globaldata is NULL!\n");
+    }
+
     global->cl_runprediction    = gen_internal->get_pkg(HASH("cl_runprediction"));
 
     global->keyvalues_init                   = gen_internal->get_pkg(HASH("keyvalues_init"));

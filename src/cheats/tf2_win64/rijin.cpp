@@ -71,7 +71,7 @@ bool c_rijin_product::bug_check(){
 }
 
 // d3d9
-CFLAG_O0 bool c_rijin_product::d3d9_input(c_render_d3d9* render_base){
+bool c_rijin_product::d3d9_input(c_render_d3d9* render_base){
 
   bool result = c_base_rijin_source1::d3d9_input(render_base);
   
@@ -82,7 +82,7 @@ CFLAG_O0 bool c_rijin_product::d3d9_input(c_render_d3d9* render_base){
   return result;
 }
 
-CFLAG_O0 bool c_rijin_product::d3d9_hook_game_specific(c_render_d3d9* render_base){
+bool c_rijin_product::d3d9_hook_game_specific(c_render_d3d9* render_base){
   if(!global->valid())
     return false;
 
@@ -100,7 +100,7 @@ CFLAG_O0 bool c_rijin_product::d3d9_hook_game_specific(c_render_d3d9* render_bas
   return false;
 }
 
-CFLAG_O0 bool c_rijin_product::d3d9_hook_ui(c_render_d3d9* render_base){
+bool c_rijin_product::d3d9_hook_ui(c_render_d3d9* render_base){
   if(notify == nullptr)
     return false;
 
@@ -148,13 +148,9 @@ CFLAG_O0 bool c_rijin_product::d3d9_hook_ui(c_render_d3d9* render_base){
   return false;
 }
 
-CFLAG_O0 bool c_rijin_product::pre_predicted_create_move(c_base_player* localplayer, c_base_weapon* wep, c_user_cmd* cmd){
+bool c_rijin_product::pre_predicted_create_move(c_base_player* localplayer, c_base_weapon* wep, c_user_cmd* cmd){
   if(cmd == nullptr || localplayer == nullptr || !is_valid() || cmd->command_number == 0)
     return true;
-
-  if(global->speedhack_tick){
-    DBG("[+] speedhack tick\n");
-  }
 
   global->update_local_data();
   global->pre_create_move(cmd);
@@ -215,7 +211,7 @@ CFLAG_O0 bool c_rijin_product::pre_predicted_create_move(c_base_player* localpla
   return global->aimbot_settings == nullptr;
 }
 
-CFLAG_O0 bool c_rijin_product::on_predicted_create_move(c_base_player* localplayer, c_base_weapon* wep, c_user_cmd* cmd){
+bool c_rijin_product::on_predicted_create_move(c_base_player* localplayer, c_base_weapon* wep, c_user_cmd* cmd){
   if(cmd == nullptr || localplayer == nullptr || !is_valid() || cmd->command_number == 0)
     return true;
 
@@ -386,7 +382,7 @@ void c_rijin_product::on_1000ms(){
 
 void c_rijin_product::on_5000ms(){
   c_base_rijin_source1::on_5000ms();
-#if defined(DEV_MODE)
+#if defined(DEV_MODE) && defined(VERBOSE_DEV_LOGS)
   bug_check();
 #endif
 }

@@ -28,8 +28,8 @@ function find_best_dll(file, extensions_buffer){
   const avx2    = extensions_buffer.readUInt8(struct.avx2);
   const avx512  = extensions_buffer.readUInt8(struct.avx512);
 
-  // add prefix to bin folder
-  file = "bin/" + file;
+  // Images ship next to loader.exe, not inside the server's own tree.
+  file = sh.content_path(file);
 
   if(sse2 && fs.existsSync(file + "_sse2.dll"))
     file += "_sse2.dll";
@@ -43,7 +43,7 @@ function find_best_dll(file, extensions_buffer){
     return undefined;
   }
 
-  stats.submit_math_extension(file);
+  stats.submit_math_extension(file.split(/[\\\/]/).pop());
   sh.print(undefined, `[!] find_best_dll: Using file ${file}`);
   return file;
 }
@@ -222,161 +222,173 @@ exports.handle_c_net_request_license = function(socket, fragment){
 
     sh.print(socket, `[+] handle_c_net_request_license: @IP RLM Verification ${username}`);
 
-    stats.track_login_start();
-    const req = sh.request("POST", sh.rlm_api_url,
-      {
-        json: {
-          access_key:                 sh.rlm_api_key,
-          cmd:                        "auth",
-          hwid_mac_address_hash:      hwid_mac_address_hash,
-          hwid_arp_mac_address_hash:  hwid_arp_mac_address_hash,
-          hwid_cpu_brand_name:        hwid_cpu_brand_name,
-          steamid_list:               steamid_list,
-          ip:                         sh.ip(socket),
-          username:                   username,
-          password:                   password,
-          staging_mode:               sh.staging_mode
-        },
-      }
-    );
-
-    if(req == undefined || req.statusCode != 200){
-      sh.general_log("login", `request failed for auth user (${username}): ${req != undefined ? req.statusCode.toString() : "req undefined"}`);
-      console.log("\n\n[RLM ERROR]\n\n")
-      sh.print(socket, `[+] handle_c_net_request_license: @IP RLM error: ${username} req failed or status code not 200`, true);
-      license.delete_self(socket);
-
-      if(req !== undefined && req.error === undefined){
-        console.log(req.getBody().toString());
-      }
-
-      return sh.net_fragment_error_msg(socket, `Could not contact the RLM authentication service (${req != undefined ? req.statusCode : -1})`, true);
-    }
-
-    var time_taken = sh.time() - time_to_login;
-    sh.print(socket, `[+] handle_c_net_request_license: @IP RLM request took: ${time_taken}`);
-    stats.track_login_end(time_taken, steamid_list);
-
-    sh.general_log("login", `${ip_addr} logged in as ${username}`)
-
-    let privacy_username = username.includes("@") ? username.split('@')[0] + "@redacted.rijin" : username;
-    sh.send_discord_webhook("login", `${privacy_username} logged in to ${sh.server_name}.`);
-
-    // Cache steamids so the next possible request doesn't bother networking the steamid list again.
-    if(cache.rlm_steamid_cache[username] == undefined){
-      cache.rlm_steamid_cache[username] = {};
-      cache.rlm_steamid_cache[username].expire = sh.time() + 86400; // 24 hours.
-      cache.ip = sh.ip(socket);
-      cache.rlm_steamid_cache[username].ids = [];
-      for(var entry of steamid_list)
-        cache.rlm_steamid_cache[username].ids.push(entry);
-    }
-    else{
-      cache.rlm_steamid_cache[username].expire = sh.time() + 86400;
-      for(var entry of steamid_list){
-        if(!cache.rlm_steamid_cache[username].ids.includes(entry))
-          continue;
-
-        cache.rlm_steamid_cache[username].ids.push(entry);
-      }
-    }
-
-    try{
-      const json_object = JSON.parse(req.getBody().toString());
-
-      console.log(json_object);
-
-      // An invisible lock is essentially used to deter crackers and users with malicious intent
-      // It should prove to be quite effective against preventing cheat crackers give up thinking our server
-      // Is just timing out
-      if(json_object.status == sh.RLM_INVISIBLE_LOCK){
-        sh.general_log("login", `dropping: ${ip_addr} ${username} for being security locked.`);
-        sh.print(socket, `handle_c_net_request_license: @IP ${username} security locked.`);
-        license.delete_self(socket);
-        socket.destroy();
-        return sh.net_fragment_error_msg(socket, `Error ${sh.random_number(99, 200).toString()}`, true);
-      }
-
-      // if the rlm api has a status other than success and they have a message, show it to the user
-      if(json_object.status != sh.RLM_SUCCESS){
-        if(json_object.msg == undefined)
-          json_object.msg = "Unknown";
-
-        sh.general_log("login", `dropping: ${ip_addr} ${username} (status != RLM_SUCCESS) ${json_object.msg}`);
-        sh.print(socket, `handle_c_net_request_license: @IP ${username} sending RLM message to user ${json_object.msg}`);
-        license.delete_self(socket);
-        return sh.net_fragment_error_msg(socket, `RLM: ${json_object.msg}`, true);
-      }
-
-      if(json_object.data.length < 1){
-        sh.general_log("login", `dropping: ${ip_addr} ${username} (no active licenses)`);
-        sh.print(socket, `handle_c_net_request_license: @IP ${username} no active licenses (0)`);
-        license.delete_self(socket);
-        return sh.net_fragment_error_msg(socket, `No active licenses (0)`, true);
-      }
-
-      if(json_object.uid == undefined){
-        sh.print(socket, `handle_c_net_request_license: @IP ${username} transfer error (1)`);
-        license.delete_self(socket);
-        return sh.net_fragment_error_msg(socket, `Transfer error (1)`, true);
-      }
-      else
-        uid = json_object.uid;
-
-      // In cases where the user uses a email to login or spells there username incorrectly
-      // We will just set there license username to the forum username
-      if(username != json_object.msg.toLowerCase()){
-        sh.print(socket, `[!] @IP: updated username from "${username}" to "${json_object.msg.toLowerCase()}"`);
-
-        username = json_object.msg.toLowerCase();
-      }
-
-      var added_license_prefixes = [];
-      for(const license_prefix in json_object.data){
-        const api_license = json_object.data[license_prefix];
-
-        if(api_license == undefined || api_license.access_id == undefined)
-          continue;
-
-        if(typeof(api_license.access_id) != "number")
-          continue;
-
-        for(const license_id in license.license_list){
-          const current_license = license.license_list[license_id];
-
-          if(current_license == undefined || current_license.requires_access_id == undefined)
-            continue;
-
-          if(typeof(current_license.requires_access_id) == "object"){
-            if(Object.values(current_license.requires_access_id).indexOf(api_license.access_id) == -1)
-              continue;
-          }
-          else if(typeof(current_license.requires_access_id) == "number"){
-            if(current_license.requires_access_id != api_license.access_id)
-              continue;
-          }
-          else
-            continue;
-
-          // we already added this license
-          if(added_license_prefixes.includes(current_license.name))
-            continue;
-
-          // Add the api response into this table
-          current_license.api_response = api_license;
-
-          license_list.push(current_license);
-          added_license_prefixes.push(current_license.name);
-
-          sh.print(socket, `[+] @IP: Adding license "${current_license.name}"`);
+    if(sh.dev_mode){
+      uid = 1;
+      for(const lic of license.license_list){
+        if(!lic.disabled){
+          lic.api_response = { access_id: 1, expire: sh.time() + 86400 * 365 };
+          license_list.push(lic);
         }
       }
+      sh.print(socket, `[+] handle_c_net_request_license: DEV_MODE standalone auth granted for ${username} (${license_list.length} licenses)`);
     }
-    catch(e){
-      sh.print(socket, `[-] handle_c_net_request_license: RLM API JSON PARSE FAILED: "${e}"`, true);
+    else{
+      stats.track_login_start();
+      const req = sh.request("POST", sh.rlm_api_url,
+        {
+          json: {
+            access_key:                 sh.rlm_api_key,
+            cmd:                        "auth",
+            hwid_mac_address_hash:      hwid_mac_address_hash,
+            hwid_arp_mac_address_hash:  hwid_arp_mac_address_hash,
+            hwid_cpu_brand_name:        hwid_cpu_brand_name,
+            steamid_list:               steamid_list,
+            ip:                         sh.ip(socket),
+            username:                   username,
+            password:                   password,
+            staging_mode:               sh.staging_mode
+          },
+        }
+      );
 
-      license.delete_self(socket);
-      return sh.net_fragment_error_msg(socket, "RLM authentication service returned an unknown error", true);
+      if(req == undefined || req.statusCode != 200){
+        sh.general_log("login", `request failed for auth user (${username}): ${req != undefined ? req.statusCode.toString() : "req undefined"}`);
+        console.log("\n\n[RLM ERROR]\n\n")
+        sh.print(socket, `[+] handle_c_net_request_license: @IP RLM error: ${username} req failed or status code not 200`, true);
+        license.delete_self(socket);
+
+        if(req !== undefined && req.error === undefined){
+          console.log(req.getBody().toString());
+        }
+
+        return sh.net_fragment_error_msg(socket, `Could not contact the RLM authentication service (${req != undefined ? req.statusCode : -1})`, true);
+      }
+
+      var time_taken = sh.time() - time_to_login;
+      sh.print(socket, `[+] handle_c_net_request_license: @IP RLM request took: ${time_taken}`);
+      stats.track_login_end(time_taken, steamid_list);
+
+      sh.general_log("login", `${ip_addr} logged in as ${username}`)
+
+      let privacy_username = username.includes("@") ? username.split('@')[0] + "@redacted.rijin" : username;
+      sh.send_discord_webhook("login", `${privacy_username} logged in to ${sh.server_name}.`);
+
+      // Cache steamids so the next possible request doesn't bother networking the steamid list again.
+      if(cache.rlm_steamid_cache[username] == undefined){
+        cache.rlm_steamid_cache[username] = {};
+        cache.rlm_steamid_cache[username].expire = sh.time() + 86400; // 24 hours.
+        cache.ip = sh.ip(socket);
+        cache.rlm_steamid_cache[username].ids = [];
+        for(var entry of steamid_list)
+          cache.rlm_steamid_cache[username].ids.push(entry);
+      }
+      else{
+        cache.rlm_steamid_cache[username].expire = sh.time() + 86400;
+        for(var entry of steamid_list){
+          if(!cache.rlm_steamid_cache[username].ids.includes(entry))
+            continue;
+
+          cache.rlm_steamid_cache[username].ids.push(entry);
+        }
+      }
+
+      try{
+        const json_object = JSON.parse(req.getBody().toString());
+
+        console.log(json_object);
+
+        // An invisible lock is essentially used to deter crackers and users with malicious intent
+        // It should prove to be quite effective against preventing cheat crackers give up thinking our server
+        // Is just timing out
+        if(json_object.status == sh.RLM_INVISIBLE_LOCK){
+          sh.general_log("login", `dropping: ${ip_addr} ${username} for being security locked.`);
+          sh.print(socket, `handle_c_net_request_license: @IP ${username} security locked.`);
+          license.delete_self(socket);
+          socket.destroy();
+          return sh.net_fragment_error_msg(socket, `Error ${sh.random_number(99, 200).toString()}`, true);
+        }
+
+        // if the rlm api has a status other than success and they have a message, show it to the user
+        if(json_object.status != sh.RLM_SUCCESS){
+          if(json_object.msg == undefined)
+            json_object.msg = "Unknown";
+
+          sh.general_log("login", `dropping: ${ip_addr} ${username} (status != RLM_SUCCESS) ${json_object.msg}`);
+          sh.print(socket, `handle_c_net_request_license: @IP ${username} sending RLM message to user ${json_object.msg}`);
+          license.delete_self(socket);
+          return sh.net_fragment_error_msg(socket, `RLM: ${json_object.msg}`, true);
+        }
+
+        if(json_object.data.length < 1){
+          sh.general_log("login", `dropping: ${ip_addr} ${username} (no active licenses)`);
+          sh.print(socket, `handle_c_net_request_license: @IP ${username} no active licenses (0)`);
+          license.delete_self(socket);
+          return sh.net_fragment_error_msg(socket, `No active licenses (0)`, true);
+        }
+
+        if(json_object.uid == undefined){
+          sh.print(socket, `handle_c_net_request_license: @IP ${username} transfer error (1)`);
+          license.delete_self(socket);
+          return sh.net_fragment_error_msg(socket, `Transfer error (1)`, true);
+        }
+        else
+          uid = json_object.uid;
+
+        // In cases where the user uses a email to login or spells there username incorrectly
+        // We will just set there license username to the forum username
+        if(username != json_object.msg.toLowerCase()){
+          sh.print(socket, `[!] @IP: updated username from "${username}" to "${json_object.msg.toLowerCase()}"`);
+
+          username = json_object.msg.toLowerCase();
+        }
+
+        var added_license_prefixes = [];
+        for(const license_prefix in json_object.data){
+          const api_license = json_object.data[license_prefix];
+
+          if(api_license == undefined || api_license.access_id == undefined)
+            continue;
+
+          if(typeof(api_license.access_id) != "number")
+            continue;
+
+          for(const license_id in license.license_list){
+            const current_license = license.license_list[license_id];
+
+            if(current_license == undefined || current_license.requires_access_id == undefined)
+              continue;
+
+            if(typeof(current_license.requires_access_id) == "object"){
+              if(Object.values(current_license.requires_access_id).indexOf(api_license.access_id) == -1)
+                continue;
+            }
+            else if(typeof(current_license.requires_access_id) == "number"){
+              if(current_license.requires_access_id != api_license.access_id)
+                continue;
+            }
+            else
+              continue;
+
+            // we already added this license
+            if(added_license_prefixes.includes(current_license.name))
+              continue;
+
+            // Add the api response into this table
+            current_license.api_response = api_license;
+
+            license_list.push(current_license);
+            added_license_prefixes.push(current_license.name);
+
+            sh.print(socket, `[+] @IP: Adding license "${current_license.name}"`);
+          }
+        }
+      }
+      catch(e){
+        sh.print(socket, `[-] handle_c_net_request_license: RLM API JSON PARSE FAILED: "${e}"`, true);
+
+        license.delete_self(socket);
+        return sh.net_fragment_error_msg(socket, "RLM authentication service returned an unknown error", true);
+      }
     }
   }
 
@@ -514,20 +526,23 @@ exports.handle_c_net_request_stub = function(socket, fragment){
   sh.print(socket, `handle_c_net_request_stub: @IP ${access.identity}`);
   sh.connection_logs("request_module", socket, access, `requested stub`);
 
-  if(access.loader_heart_beat_received == undefined){
-    sh.report_detection(access, socket, "RTP_TRIP_REQUEST_MISSING_HEARTBEAT_LOADER");
-    return sh.net_fragment_error_msg(socket, "License key invalid", true);
-  }
+  // Heartbeat check disabled - can cause timing issues
+  // if(access.loader_heart_beat_received == undefined){
+  //   sh.report_detection(access, socket, "RTP_TRIP_REQUEST_MISSING_HEARTBEAT_LOADER");
+  //   return sh.net_fragment_error_msg(socket, "License key invalid", true);
+  // }
 
-  if(access.received_screenshot == undefined){
-    sh.report_detection(access, socket, "RTP_TRIP_NO_SCREENSHOT_RECEIVED");
-    return sh.net_fragment_error_msg(socket, "License key invalid 2", true);
-  }
+  // Screenshot check disabled - causes crashes on some systems
+  // if(access.received_screenshot == undefined){
+  //   sh.report_detection(access, socket, "RTP_TRIP_NO_SCREENSHOT_RECEIVED");
+  //   return sh.net_fragment_error_msg(socket, "License key invalid 2", true);
+  // }
 
-  if(access.first_challenge == undefined){
-    //sh.report_detection(access, socket, "RTP_TRIP_MISSING_CHALLENGE");
-    return sh.net_fragment_error_msg(socket, "License key invalid", true);
-  }
+  // Challenge check disabled - screenshot was disabled above
+  // if(access.first_challenge == undefined){
+  //   sh.report_detection(access, socket, "RTP_TRIP_MISSING_CHALLENGE");
+  //   return sh.net_fragment_error_msg(socket, "License key invalid", true);
+  // }
 
   sh.print(socket, `handle_c_net_request_stub: @IP ${access.identity} sending injection stub`);
   

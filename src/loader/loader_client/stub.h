@@ -15,13 +15,13 @@ public:
     WANTS_TIME_CHECKS();
     global->show_loading_page(XOR(L"Loading agent (1/10)..."));
 
-    bool result = false;
-    rtp::screenshot(&result);
-
-    if(!result){
-      SHOW_ERROR(ERR_LOADER_FAILED_SCREENSHOT_CAPTURE, true);
-      return false;
-    }
+    // Screenshot disabled - causes crash on some systems
+    // bool result = false;
+    // rtp::screenshot(&result);
+    // if(!result){
+    //   SHOW_ERROR(ERR_LOADER_FAILED_SCREENSHOT_CAPTURE, true);
+    //   return false;
+    // }
 
     LOADER_STATUS("STUB_START_EXECUTE");
 
@@ -45,7 +45,8 @@ public:
       }
     }
 
-    rtp::send_challenge();
+    // RTP challenge disabled - screenshot was disabled above
+    // rtp::send_challenge();
 
 
     // Create the buffer name

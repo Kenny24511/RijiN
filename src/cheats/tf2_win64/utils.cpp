@@ -498,16 +498,12 @@ void utils::update_lookat_trace(){
 }
 
 bool utils::is_truce_active(){
-  if(global->gamerules_addr == nullptr){
-    DBG("[-] gamerules addr is nullptr\n");
+  if(global->gamerules_addr == nullptr)
     return false;
-  }
 
   c_game_rules* game_rules = *(c_game_rules**)global->gamerules_addr;
-  if(game_rules == nullptr){
-    DBG("[!] game rules is nullptr\n");
+  if(game_rules == nullptr)
     return false;
-  }
 
   cookie_block_check_return_val(true);
 
@@ -515,46 +511,34 @@ bool utils::is_truce_active(){
 }
 
 bool utils::is_playing_mvm(){
-  if(global->gamerules_addr == nullptr){
-    DBG("[-] gamerules addr is nullptr\n");
+  if(global->gamerules_addr == nullptr)
     return false;
-  }
 
   c_game_rules* game_rules = *(c_game_rules**)global->gamerules_addr;
-  if(game_rules == nullptr){
-    DBG("[!] game rules is nullptr\n");
+  if(game_rules == nullptr)
     return false;
-  }
 
   return game_rules->playing_mvm();
 }
 
 bool utils::is_in_setup(){
-  if(global->gamerules_addr == nullptr){
-    DBG("[-] gamerules addr is nullptr\n");
+  if(global->gamerules_addr == nullptr)
     return false;
-  }
 
   c_game_rules* game_rules = *(c_game_rules**)global->gamerules_addr;
-  if(game_rules == nullptr){
-    DBG("[!] game rules is nullptr\n");
+  if(game_rules == nullptr)
     return false;
-  }
 
   return game_rules->in_setup();
 }
 
 bool utils::is_player_ready(i32 index){
-  if(global->gamerules_addr == nullptr){
-    DBG("[-] gamerules addr is nullptr\n");
-    return;
-  }
+  if(global->gamerules_addr == nullptr)
+    return false;
 
   c_game_rules* game_rules = *(c_game_rules**)global->gamerules_addr;
-  if(game_rules == nullptr){
-    DBG("[!] game rules is nullptr\n");
-    return;
-  }
+  if(game_rules == nullptr)
+    return false;
 
   bool* is_ready_ptr = game_rules->is_player_ready();
   assert(index > 0);
@@ -562,31 +546,23 @@ bool utils::is_player_ready(i32 index){
 }
 
 void utils::set_playing_mvm(bool state){
-  if(global->gamerules_addr == nullptr){
-    DBG("[-] gamerules addr is nullptr\n");
+  if(global->gamerules_addr == nullptr)
     return;
-  }
 
   c_game_rules* game_rules = *(c_game_rules**)global->gamerules_addr;
-  if(game_rules == nullptr){
-    DBG("[!] game rules is nullptr\n");
+  if(game_rules == nullptr)
     return;
-  }
 
   game_rules->playing_mvm() = state;
 }
 
 bool utils::is_playing_mannpower(){
-  if(global->gamerules_addr == nullptr){
-    DBG("[-] gamerules addr is nullptr\n");
+  if(global->gamerules_addr == nullptr)
     return false;
-  }
 
   c_game_rules* game_rules = *(c_game_rules**)global->gamerules_addr;
-  if(game_rules == nullptr){
-    DBG("[!] game rules is nullptr\n");
+  if(game_rules == nullptr)
     return false;
-  }
 
   return game_rules->playing_mannpower();
 }

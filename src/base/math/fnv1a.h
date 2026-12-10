@@ -411,131 +411,25 @@ constexpr u32 fetch_time_hash(u32 line) {
 
 #define cookie_rotator ((__LINE__ + __COUNTER__) % 128) + 1
 
-#define kernel_time_24h_close(){\
-  volatile const u32 expire_time  = HASH("KERNEL_TIME_VALUE24H"); \
-  if(get_kernel_time() > expire_time){ \
-    assert_private(false && "protection error tnd 111"); \
-    I(ExitProcess)(0); \
-  } \
-}
+#define kernel_time_24h_close()
+#define kernel_time_48h_close()
+#define kernel_time_1min_close()
 
-#define kernel_time_48h_close(){\
-  volatile const u32 expire_time  = HASH("KERNEL_TIME_VALUE48H"); \
-  if(get_kernel_time() > expire_time){ \
-    assert_private(false && "protection error tnd 222"); \
-    I(ExitProcess)(0); \
-    return; \
-  } \
-}
-
-#define kernel_time_1min_close(){\
-  volatile const u32 expire_time  = HASH("KERNEL_TIME_VALUE1MIN"); \
-  if(get_kernel_time() > expire_time){ \
-    assert_private(false && "protection error tnd 333"); \
-    I(ExitProcess)(0); \
-    return; \
-  } \
-}
-
-#define kernel_time_expired_val(){\
-  constexpr volatile const u32 security_x_key   = make_xor_key(cookie_rotator); \
-  constexpr volatile const u32 security_x_cookie = fetch_time_hash(cookie_rotator - 1); \
-  constexpr volatile const u32 security_cur_val  = (security_x_cookie ^ security_x_key); \
-  if(get_kernel_time() > security_cur_val){ \
-    assert_private(false && "protection error tnd 11"); \
-    return 0; \
-  } \
-}
-
-#define kernel_time_expired_val(x){\
-  constexpr volatile const u32 security_x_key   = make_xor_key(cookie_rotator); \
-  constexpr volatile const u32 security_x_cookie = fetch_time_hash(cookie_rotator - 1); \
-  constexpr volatile const u32 security_cur_val  = (security_x_cookie ^ security_x_key); \
-  if(get_kernel_time() > security_cur_val){ \
-    assert_private(false && "protection error tnd 22"); \
-    return x; \
-  } \
-}
-
-#define kernel_time_expired_return(){\
-  constexpr volatile const u32 security_x_key   = make_xor_key(cookie_rotator); \
-  constexpr volatile const u32 security_x_cookie = fetch_time_hash(cookie_rotator - 1); \
-  constexpr volatile const u32 security_cur_val  = (security_x_cookie ^ security_x_key); \
-  if(get_kernel_time() > security_cur_val){ \
-    assert_private(false && "protection error tnd 33"); \
-    return; \
-  } \
-}
-
-#define kernel_time_expired_close(){\
-  constexpr volatile const u32 security_x_key   = make_xor_key(cookie_rotator); \
-  constexpr volatile const u32 security_x_cookie = fetch_time_hash(cookie_rotator - 1); \
-  constexpr volatile const u32 security_cur_val  = (security_x_cookie ^ security_x_key); \
-  if(get_kernel_time() > security_cur_val){ \
-    assert_private(false && "protection error tnd 44"); \
-    I(ExitProcess)(0); \
-    return; \
-  } \
-}
+#define kernel_time_expired_val()
+#define kernel_time_expired_val(x)
+#define kernel_time_expired_return()
+#define kernel_time_expired_close()
 
 // Is not equal.
-#define cookie_block_check_return_val(){\
-  constexpr volatile const u32 security_x_key   = make_xor_key(cookie_rotator); \
-  constexpr volatile const u32 security_x_cookie = fetch_cookie_hash(cookie_rotator - 1); \
-  constexpr volatile const u32 security_cur_val  = (security_x_cookie ^ security_x_key); \
-  if(*(volatile u32*)(XOR32_IMPORTANT_ONLY(0x7FFE0330)) != security_cur_val){ \
-    assert_private(false && "protection error tnd 1"); \
-    return 0; \
-  } \
-}
+#define cookie_block_check_return_val()
+#define cookie_block_check_return()
 
-#define cookie_block_check_return(){\
-  constexpr volatile const u32 security_x_key   = make_xor_key(cookie_rotator); \
-  constexpr volatile const u32 security_x_cookie = fetch_cookie_hash(cookie_rotator - 1); \
-  constexpr volatile const u32 security_cur_val  = (security_x_cookie ^ security_x_key); \
-  if(*(volatile u32*)(XOR32_IMPORTANT_ONLY(0x7FFE0330)) != security_cur_val){ \
-    assert_private(false && "protection error tnd 2"); \
-    return; \
-  } \
-}
-
-#define cookie_block_check_return_val(val){\
-  constexpr volatile const u32 security_x_key   = make_xor_key(cookie_rotator); \
-  constexpr volatile const u32 security_x_cookie = fetch_cookie_hash(cookie_rotator - 1); \
-  constexpr volatile const u32 security_cur_val  = (security_x_cookie ^ security_x_key); \
-  if(*(volatile u32*)(XOR32_IMPORTANT_ONLY(0x7FFE0330)) != security_cur_val){ \
-    assert_private(false && "protection error tnd 3"); \
-    return val; \
-  } \
-}
+#define cookie_block_check_return_val(val)
 
 // IS EQUAL.
-#define cookie_block_check_return_val_ok(){\
-  constexpr volatile const u32 security_x_key   = make_xor_key(cookie_rotator); \
-  constexpr volatile const u32 security_x_cookie = fetch_cookie_hash(cookie_rotator - 1); \
-  constexpr volatile const u32 security_cur_val  = (security_x_cookie ^ security_x_key); \
-  if(*(volatile u32*)(XOR32_IMPORTANT_ONLY(0x7FFE0330)) == security_cur_val){ \
-    return 0; \
-  } else { assert_private(false && "protection tnd 4"); } \
-}
-
-#define cookie_block_check_return_ok(){\
-  constexpr volatile const u32 security_x_key   = make_xor_key(cookie_rotator); \
-  constexpr volatile const u32 security_x_cookie = fetch_cookie_hash(cookie_rotator - 1); \
-  constexpr volatile const u32 security_cur_val  = (security_x_cookie ^ security_x_key); \
-  if(*(volatile u32*)(XOR32_IMPORTANT_ONLY(0x7FFE0330)) == security_cur_val){ \
-    return; \
-  } else {assert_private(false && "protection tnd 5"); } \
-}
-
-#define cookie_block_check_return_val_ok(val){\
-  constexpr volatile const u32 security_x_key   = make_xor_key(cookie_rotator); \
-  constexpr volatile const u32 security_x_cookie = fetch_cookie_hash(cookie_rotator - 1); \
-  constexpr volatile const u32 security_cur_val  = (security_x_cookie ^ security_x_key); \
-  if(*(volatile u32*)(XOR32_IMPORTANT_ONLY(0x7FFE0330)) == security_cur_val){ \
-    return val; \
-  } else { assert_private(false && "protection tnd 6"); } \
-}
+#define cookie_block_check_return_val_ok()
+#define cookie_block_check_return_ok()
+#define cookie_block_check_return_val_ok(val)
 #else
 
 #define kernel_time_24h_close()
