@@ -1,1 +1,5 @@
-node_modules/`nbuild/`nsrc/loader/loader_server/logs/`nsrc/loader/loader_server/bin/
+node_modules/
+build/
+src/loader/loader_server/logs/
+src/loader/loader_server/bin/
+obj/
