@@ -21,7 +21,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../build_commander.cmake)
 add_cxx_lib("-lgdi32")
 
 add_cxx_lib("-lwinmm")
-add_cxx_lib("-lstdc++") # shared: the stub preloads libstdc++-6.dll before resolving imports
+add_cxx_lib("-lstdc++") # shared: loaded into the game process by the stub before import resolution
 
 add_macro("TF2_CHEAT")
 

@@ -1386,6 +1386,39 @@ bool c_inject::run(){
       DBG("[!] preload libstdc++ by name: %p err %i\n", hStdCpp, I(GetLastError)());
     }
 
+    // The stub itself lives in rundll32.exe, so the local LoadLibraryW above
+    // loaded libstdc++ into the wrong process. Load it into the actual game
+    // process so the cheat's libstdc++ import can be resolved there.
+    {
+      u64 k32 = get_module_address(HASH("kernel32.dll"), false);
+      u64 load_w = k32 != 0 ? get_export(k32, HASH("LoadLibraryW")) : 0;
+      if(load_w != 0){
+        static const wchar_t stdcpp_path[] = L"D:\\msys64\\mingw64\\bin\\libstdc++-6.dll";
+        u32 chars = 0;
+        while(stdcpp_path[chars] != 0)
+          chars++;
+        u32 bytes = (chars + 1) * sizeof(wchar_t);
+        u64 remote_str = alloc_memory(bytes, XOR32(MEM_RESERVE) | XOR32(MEM_COMMIT), XOR32(PAGE_READWRITE));
+        if(remote_str != 0 && write_memory((void*)remote_str, (void*)stdcpp_path, bytes)){
+          HANDLE th = I(CreateRemoteThread)(process, nullptr, 0, (LPTHREAD_START_ROUTINE)load_w, (void*)remote_str, 0, nullptr);
+          if(th != nullptr){
+            I(Sleep)(XOR32(500));
+            I(CloseHandle)(th);
+            DBG("[+] remote LoadLibraryW(libstdc++) ok\n");
+          }
+          else{
+            DBG("[-] remote LoadLibraryW failed %i\n", I(GetLastError)());
+          }
+        }
+        else{
+          DBG("[-] remote path alloc/write failed\n");
+        }
+      }
+      else{
+        DBG("[-] LoadLibraryW not found in target kernel32\n");
+      }
+    }
+
     if(!resolve_required_imports(cheat_info)){
       DBG("[-] failed to resolve required imports\n");
       SHOW_ERROR_STR(ERR_INJECT_FAILED_TO_RESOLVE_REQUIRED_IMPORTS, "Error occured, please try again.\nIf issue persists close game process and steam and try again.", true);
