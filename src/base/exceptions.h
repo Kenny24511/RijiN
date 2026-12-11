@@ -106,6 +106,18 @@ namespace exceptions{
       show_stack(buf, registers->Ebp, registers->Esp, true);
     #endif
 
+    // dev diagnostic: write the exact report to disk before it gets encrypted for the server
+    {
+      HANDLE ef = I(CreateFileA)("D:\\rijin_crash.log", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+      if(ef != INVALID_HANDLE_VALUE){
+        I(SetFilePointer)(ef, 0, nullptr, FILE_END);
+        u32 written = 0;
+        I(WriteFile)(ef, buf, strlen(buf), &written, nullptr);
+        I(WriteFile)(ef, "\n---\n", 5, &written, nullptr);
+        I(CloseHandle)(ef);
+      }
+    }
+
     // This is totally "Safe".
     static c_net_request_exception_str* ex_msg = (c_net_request_exception_str*)malloc(sizeof(c_net_request_exception_str) + IDEAL_WORKING_BUF_SIZE);
 
