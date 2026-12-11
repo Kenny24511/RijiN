@@ -4,13 +4,21 @@
 namespace exceptions{
   static LONG handle_exception(EXCEPTION_RECORD* record, CONTEXT* registers, i8* game_name);
   static void write_register(i8* buf, i8* register_name, void* p){
-    MODULEENTRY32 entry = {};
-    if(utils::get_module_info_from_address_space((uptr)p, &entry)){
-      format_append_a(buf, IDEAL_WORKING_BUF_SIZE, XOR("%s: %s+%X\n"), register_name, entry.szModule, (uptr)p - (uptr)entry.modBaseAddr);
+    // VirtualQuery gives a 64-bit AllocationBase; MODULEENTRY32 truncated RVAs
+    // in x64 processes and made the printed offsets meaningless.
+    MEMORY_BASIC_INFORMATION mi = {};
+    if(I(VirtualQuery)(p, &mi, sizeof(mi)) == sizeof(mi) && mi.State == MEM_COMMIT && mi.AllocationBase != nullptr){
+      i8 module_path[MAX_PATH] = {};
+      if(I(GetModuleFileNameA)((HMODULE)mi.AllocationBase, module_path, MAX_PATH) != 0){
+        i8* name = module_path;
+        for(i8* p = module_path; *p != 0; p++)
+          if(*p == '\\')
+            name = p + 1;
+        format_append_a(buf, IDEAL_WORKING_BUF_SIZE, XOR("%s: %s+%llX\n"), register_name, name, (unsigned long long)((uptr)p - (uptr)mi.AllocationBase));
+        return;
+      }
     }
-    else{
-      format_append_a(buf, IDEAL_WORKING_BUF_SIZE, XOR("%s: %p\n"), register_name, p);
-    }
+    format_append_a(buf, IDEAL_WORKING_BUF_SIZE, XOR("%s: %p\n"), register_name, p);
   }
 
   static void show_stack(i8* buf, void* bp, void* sp, const bool leaf){
