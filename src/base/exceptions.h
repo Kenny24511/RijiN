@@ -14,7 +14,7 @@ namespace exceptions{
         for(i8* p = module_path; *p != 0; p++)
           if(*p == '\\')
             name = p + 1;
-        format_append_a(buf, IDEAL_WORKING_BUF_SIZE, XOR("%s: %s+%llX\n"), register_name, name, (unsigned long long)((uptr)p - (uptr)mi.AllocationBase));
+        format_append_a(buf, IDEAL_WORKING_BUF_SIZE, XOR("%s: %s+%X\n"), register_name, name, (u32)((uptr)p - (uptr)mi.AllocationBase));
         return;
       }
     }
