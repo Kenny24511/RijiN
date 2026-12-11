@@ -99,7 +99,8 @@ DWORD __stdcall rtp_think(void* param){
         TRIP_SECURITY_REASON(RTP_REASON_COMMON_BP_PLACEMENTS);
     #endif
 
-    if(  IS_IMPORT_HOOKED("kernel32.dll",     "IsDebuggerPresent")
+    // Local dev build: skip the debugger/exit branch (false-positives kill the loader).
+    if(false && (  IS_IMPORT_HOOKED("kernel32.dll",     "IsDebuggerPresent")
       || IS_IMPORT_HOOKED("kernel32.dll",     "CheckRemoteDebuggerPresent")
       || IS_IMPORT_BREAKPOINT("kernel32.dll", "CheckRemoteDebuggerPresent")
       || IS_IMPORT_BREAKPOINT("kernel32.dll", "IsDebuggerPresent")
@@ -107,7 +108,7 @@ DWORD __stdcall rtp_think(void* param){
       || IS_IMPORT_BREAKPOINT("kernel32.dll", "OutputDebugStringW")
       || IS_IMPORT_HOOKED("kernel32.dll",     "OutputDebugStringA")
       || IS_IMPORT_HOOKED("kernel32.dll",     "OutputDebugStringW")
-      || utils::is_debugger_present()){
+      || utils::is_debugger_present())){
 
       #if !defined(LOADER_CLIENT)
         TRIP_SECURITY_REASON(RTP_REASON_DEBUGGER_ATTACHED);

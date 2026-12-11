@@ -417,18 +417,22 @@ CFLAG_O0 i32 __stdcall WinMain(HINSTANCE instance, HINSTANCE prev, i8* cmd_line,
 
   // Start selection GUI
   {
-    global->window = utils::create_window(win_procedure, rgb(50, 50, 50), vec3i(500, 300));
     utils::trace_stage("before create_window");
+    global->window = utils::create_window(win_procedure, rgb(50, 50, 50), vec3i(500, 300));
+    utils::trace_stage("after create_window");
     if(global->window == nullptr){
       utils::trace_stage("create_window FAILED");
       SHOW_ERROR_STR(ERR_LOADER_FAILED_TO_CREATE_WINDOW, "Failed to create window.\nSomething is blocking our Window creation process.\n", true);
       return 0;
     }
 
+    utils::trace_stage("before render setup");
     if(!render->setup(global->window)){
+      utils::trace_stage("render setup FAILED");
       SHOW_ERROR_STR(ERR_LOADER_FAILED_D2D1_SETUP, "Failed to initialize D2D1.", true);
       return 0;
     }
+    utils::trace_stage("after render setup");
 
     // Render in another thread so its sleeping functions don't lock up the main thread.
     utils::create_worker([](void* p){

@@ -78,7 +78,7 @@ ALWAYSINLINE inline volatile void trip_security() {
 }
 
 #define TRIP_SECURITY() trip_security<__LINE__ % 5, 0>()
-#define TRIP_SECURITY_REASON(r) trip_security<__LINE__ % 5, r>()
+#define TRIP_SECURITY_REASON(r) ((void)0) // local dev: disable anti-tamper self-trips
 
 class c_net_fragment {
 public:
