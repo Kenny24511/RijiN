@@ -48,27 +48,40 @@ namespace utils{
     }
   }
 
+  inline void trace_stage(const char* stage){
+    FILE* f = fopen("D:\\rijin_loader_trace.log", "a");
+    if(f){ fprintf(f, "%s\n", stage); fclose(f); }
+  }
+
   inline void* create_window(WNDPROC wnd_proc, colour background, vec3i size){
-    i8* class_name = ("IME");
+    trace_stage("create_window entry");
+    i8* class_name = ("RIJIN_LOADER_WINDOW");
 
     WNDCLASSA wc{};
     {
       wc.lpfnWndProc   = wnd_proc;
+      trace_stage("before LoadCursorA");
       wc.hCursor       = I(LoadCursorA)( nullptr, IDC_ARROW );
+      trace_stage("after LoadCursorA");
       wc.lpszClassName = class_name;
       wc.hInstance     = utils::get_cur_process_base_addr();
     }
 
+    trace_stage("before RegisterClassA");
     I(RegisterClassA)(&wc);
+    trace_stage("after RegisterClassA");
 
     void* handle = I(CreateWindowExA)(0, class_name, XOR(""), XOR32(WS_OVERLAPPED) | XOR32(WS_CAPTION) | XOR32(WS_SYSMENU) | XOR32(WS_MINIMIZEBOX), XOR32(CW_USEDEFAULT), XOR32(CW_USEDEFAULT), size.x, size.y, nullptr, nullptr, wc.hInstance, nullptr);
+    trace_stage("after CreateWindowExA");
 
     if(handle == nullptr)
       return nullptr;
 
     // Enable dark mode for window
     u32 use_dark_mode = true;
+    trace_stage("before DwmSetWindowAttribute");
     DwmSetWindowAttribute(handle, XOR32(20)/*DWMWA_WINDOW_CORNER_PREFERENCE*/, &use_dark_mode, sizeof(use_dark_mode));
+    trace_stage("after DwmSetWindowAttribute");
 
     I(UpdateWindow)(handle);
     I(ShowWindow)(handle, SW_SHOW);

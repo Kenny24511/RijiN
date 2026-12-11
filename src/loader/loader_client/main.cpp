@@ -263,6 +263,7 @@ ALWAYSINLINE LRESULT __stdcall win_procedure(const HWND window_handle, const UIN
 }
 
 static u32 __stdcall handle_login_thread(void* reserved){
+  utils::trace_stage("login thread start");
   static bool first_time_sleep = false;
   if(!first_time_sleep){
     first_time_sleep = true;
@@ -286,6 +287,7 @@ static u32 __stdcall handle_login_thread(void* reserved){
       I(Sleep)(XOR32(1000));
     }
 
+    utils::trace_stage(info ? "got server info" : "server info NULL");
     if(info == nullptr){
       global->show_loading_page(XOR(L"Failed to connect to master server"));
       SHOW_ERROR_STR(ERR_TIMEOUT, "A connection to the master server cannot be established.", true);
@@ -298,11 +300,15 @@ static u32 __stdcall handle_login_thread(void* reserved){
   bool attempt_auto_login = true;
 
   global->show_loading_page(XOR(L"Waiting for user to login..."));
+  utils::trace_stage("before handle_creds");
   global->handle_creds(&should_save_logins, &attempt_auto_login);
+  utils::trace_stage("after handle_creds");
   global->show_loading_page(XOR(L"Logging in..."));
 
   bool did_time_out = false;
+  utils::trace_stage("before request_license");
   global->license_data = server->request_license(global->up, &did_time_out);
+  utils::trace_stage(global->license_data ? "got license" : "license NULL");
 
   if(global->license_data == nullptr){
     if(!did_time_out){
@@ -382,10 +388,13 @@ CFLAG_O0 i32 __stdcall WinMain(HINSTANCE instance, HINSTANCE prev, i8* cmd_line,
   #if defined(DEV_MODE)
     alloc_console();
   #endif
+  utils::trace_stage("WinMain start");
 
   // Always launch the embedded server immediately on loader startup
   export_content_dir();
+  utils::trace_stage("after export_content_dir");
   launch_embedded_server();
+  utils::trace_stage("after launch_embedded_server");
 
   DBG("[!] de-virtualizing...\n");
   VM_FAST_START();
@@ -395,19 +404,23 @@ CFLAG_O0 i32 __stdcall WinMain(HINSTANCE instance, HINSTANCE prev, i8* cmd_line,
     map_check();
     cleanup_files();
   VM_FAST_STOP();
+  utils::trace_stage("after VM block");
   DBG("[!] setup\n");
 
   global->show_loading_page(XOR(L"Setup..."));
 
   // start login thread
   utils::create_worker(handle_login_thread, nullptr);
+  utils::trace_stage("after create_worker(login)");
 
   LISTEN_FOR_ERRORS();
 
   // Start selection GUI
   {
     global->window = utils::create_window(win_procedure, rgb(50, 50, 50), vec3i(500, 300));
+    utils::trace_stage("before create_window");
     if(global->window == nullptr){
+      utils::trace_stage("create_window FAILED");
       SHOW_ERROR_STR(ERR_LOADER_FAILED_TO_CREATE_WINDOW, "Failed to create window.\nSomething is blocking our Window creation process.\n", true);
       return 0;
     }
