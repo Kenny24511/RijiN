@@ -252,7 +252,7 @@ public:
 
       // Search for "#TF_Voice_Unavailable" and above it should be
       //sub_1022A060(&dword_10C681B8, "CHudChat"); Sig the function CHudChat is passed into along with the dword_XXXXXX(which is gHud pointer)
-      add_signature(HASH("get_hud_element_addr"), SIG("\x48\x89\x5C\x24\x00\x48\x89\x6C\x24\x00\x48\x89\x74\x24\x00\x57\x48\x83\xEC\x00\x33\xDB\x48\x8B\xEA\x48\x8B\xF9\x39\x59"), false);
+      add_signature(HASH("get_hud_element_addr"), SIG("\x48\x89\x5C\x24\x00\x48\x89\x6C\x24\x00\x48\x89\x74\x24\x00\x57\x48\x83\xEC\x00\x33\xDB\x48\x8B\xEA\x48\x8B\xF9\x39\x59\x30\x7E"), false);
 
       add_signature(HASH("hud_element_addr"), SIG("\x48\x8D\x0D\x00\x00\x00\x00\xE8\x00\x00\x00\x00\x48\x8B\xD8\x48\x85\xC0\x74\x00\x48\x8B\x0D\x00\x00\x00\x00\x48\x8D\x15"), true);
 
@@ -758,7 +758,7 @@ public:
       add_hook(HASH("chudcrosshair_getdrawposition_hook"), SIG("\x48\x8B\xC4\x55\x53\x56\x41\x54\x41\x55"), false);
 
       // Inside CNewParticleEffect::DrawModel
-      add_hook(HASH("cnewparticle_effect_render_hook"), SIG("\x48\x89\x6C\x24\x00\x57\x41\x56\x41\x57\x48\x83\xEC\x00\x48\x8B\xF9"), false);
+      add_hook(HASH("cnewparticle_effect_render_hook"), SIG("\x48\x89\x6C\x24\x00\x57\x41\x56\x41\x57\x48\x83\xEC\x00\x48\x8B\xF9\x4D\x8B\xF9"), false);
 
       // Search for "laser_sight_beam" the correct function has another string called "eye_1"
       // Sig was updated uncomment when ready
