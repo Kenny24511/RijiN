@@ -64,11 +64,15 @@ public:
       return false;
     }
 
-    I(CoInitializeEx)(nullptr, COINIT_MULTITHREADED);
-    if(I(CoCreateInstance)(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory, (void**)&wic_factory) != 0){
-      DBG("[-] CoCreateInstance failed, status: %X\n", GetLastError());
-      return false;
-    }
+    // dev build: WIC/COM init faults under some desktop/debugger contexts and
+    // is only needed for screenshots (server no longer requires them).
+    #if !defined(DEV_MODE)
+      I(CoInitializeEx)(nullptr, COINIT_MULTITHREADED);
+      if(I(CoCreateInstance)(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory, (void**)&wic_factory) != 0){
+        DBG("[-] CoCreateInstance failed, status: %X\n", GetLastError());
+        return false;
+      }
+    #endif
 
     DBG("[+] D2D1 Instance Created\n");
     is_setup = true;
@@ -157,6 +161,9 @@ public:
   }
 
   ID2D1Bitmap* create_bitmap(void* bitmap_buffer, u32 bitmap_len){
+    if(wic_factory == nullptr)
+      return nullptr;
+
     IWICStream*             wic_stream    = nullptr;
     IWICBitmapDecoder*      wic_decoder   = nullptr;
     IWICBitmapFrameDecode*  wic_frame     = nullptr;

@@ -51,6 +51,12 @@ namespace utils{
         if(error_status_code)
           str += utils::format(XOR("\n0x%X - %s"), error_status_code, buf);
 
+        // dev diagnostic: mirror every error dialog to disk so it can be read without a screenshot
+        {
+          FILE* ef = fopen("D:\\rijin_error.log", "a");
+          if(ef){ fprintf(ef, "%s\n---\n", str.c_str()); fclose(ef); }
+        }
+
         I(MessageBoxA)(nullptr, str.c_str(), nullptr, XOR32(MB_ICONERROR) | XOR32(MB_TOPMOST));
 
         error_code        = 0;
