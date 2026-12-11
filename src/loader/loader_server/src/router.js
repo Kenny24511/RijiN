@@ -1396,6 +1396,7 @@ exports.handle_c_net_request_exception_str = function(socket, fragment){
     let report = `${sh.ip(socket)}\n${sh.server_name}\nReported by ${access.identity} / ${access.uid}\nGame: ${access.name}\n`;
 
     report += "```" + str + "```\n";
+    console.log("[EXCEPTION REPORT]\n" + str + "\n[/EXCEPTION REPORT]");
     sh.send_discord_webhook("product_exceptions", report);
   }
   catch(err){
