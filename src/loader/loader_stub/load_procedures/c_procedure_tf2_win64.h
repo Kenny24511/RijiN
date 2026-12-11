@@ -126,7 +126,7 @@ public:
     {
       // search "Pitch: %6.1f   Yaw: %6.1f %38s"
       // compare code with https://github.com/ValveSoftware/source-sdk-2013/blob/0d8dceea4310fde5706b3ce1c70609d72a38efdf/mp/src/game/client/in_camera.cpp#L418-L439
-      add_signature(HASH("input"), SIG("\x48\x8B\x0D\x00\x00\x00\x00\x48\x8D\x15\x00\x00\x00\x00\x48\x8B\x01\xFF\x50\x00\x0F\x2E\xC6\x7A\x02\x74\x00\x48\x8B\x05\x00\x00\x00\x00\xF3\x44\x0F\x58\x50\x54"), true);
+      add_signature(HASH("input"), SIG("\x48\x8B\x0D\x00\x00\x00\x00\x48\x8D\x15\x00\x00\x00\x00\x48\x89\x54\x24\x28\x4C\x8D\x05\x00\x00\x00\x00\x41\x0F\x5A\xD9\xBA\x04"), true);
 
       add_signature(HASH("get_team_check_scoreboard_retaddr1"), SIG("\x83\xF8\x00\x75\x00\x8B\x84\x24"), false);
       add_signature(HASH("get_team_status_panel_retaddr1"), SIG("\x4C\x8B\x07\x83\xF8"), false);
@@ -189,7 +189,7 @@ public:
       add_signature(HASH("ctfplayershared_removecond"), SIG("\x40\x56\x57\x41\x56\x48\x83\xEC\x00\x45\x0F\xB6\xF0"), false);
 
       // Look for "sprites/physbeam.vmt" scroll down to bottom of function that should be the address.
-      add_signature(HASH("view_render_beams_interface"), SIG("\x48\x8B\x0D\x00\x00\x00\x00\x48\x8B\xD3\x48\x8B\x01\xFF\x50\x00\x0F\xB7\x93"), true);
+      add_signature(HASH("view_render_beams_interface"), SIG("\x48\x8B\x0D\x00\x00\x00\x00\xF3\x0F\x11\x45\x07\xF3\x0F\x10\x05\x00\x00\x00\x00\x89\x45\xB7\x48\x8D\x05\x00\x00\x00\x00\xF3\x0F"), true);
 
       // ClientModeTFNormal::ShouldDrawViewModel
       // Can find this function by using "r_drawviewmodel" get the return address of the InCond function.
