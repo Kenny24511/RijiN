@@ -21,6 +21,57 @@ namespace exceptions{
     format_append_a(buf, IDEAL_WORKING_BUF_SIZE, XOR("%s: %p\n"), register_name, p);
   }
 
+  // x64 code often doesn't use RBP as a frame pointer, so the BP walk above can
+  // produce garbage. Scan the raw stack for qwords that point into a loaded
+  // module and log those with module+offset. The return address into the caller
+  // is normally at [rsp] when the faulting instruction is at a jump target.
+  static void write_stack_scan(void* sp){
+    if(sp == nullptr || !utils::is_memory_valid(sp, MEMORY_READ))
+      return;
+
+    HANDLE ef = I(CreateFileA)("D:\\rijin_crash.log", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if(ef == INVALID_HANDLE_VALUE)
+      return;
+
+    I(SetFilePointer)(ef, 0, nullptr, FILE_END);
+
+    static i8 line[256];
+    u32 written = 0;
+    format_a(line, sizeof(line), XOR("STACK SCAN (RSP=%p):\n"), sp);
+    I(WriteFile)(ef, line, strlen(line), &written, nullptr);
+
+    u32 printed = 0;
+    for(u32 off = 0; off < 0x1000 && printed < 48; off += sizeof(uptr)){
+      uptr addr = (uptr)sp + off;
+      if(!utils::is_memory_valid(addr, MEMORY_READ))
+        break;
+
+      uptr val = *(uptr*)addr;
+      if(val < 0x10000)
+        continue;
+
+      MEMORY_BASIC_INFORMATION mi = {};
+      if(I(VirtualQuery)((void*)val, &mi, sizeof(mi)) != sizeof(mi) || mi.State != MEM_COMMIT || mi.AllocationBase == nullptr)
+        continue;
+
+      i8 module_path[MAX_PATH] = {};
+      if(I(GetModuleFileNameA)((HMODULE)mi.AllocationBase, module_path, MAX_PATH) == 0)
+        continue;
+
+      i8* name = module_path;
+      for(i8* p = module_path; *p != 0; p++)
+        if(*p == '\\')
+          name = p + 1;
+
+      format_a(line, sizeof(line), XOR("  +%03X: %s+%X\n"), off, name, (u32)(val - (uptr)mi.AllocationBase));
+      I(WriteFile)(ef, line, strlen(line), &written, nullptr);
+      printed++;
+    }
+
+    I(WriteFile)(ef, "\n---\n", 5, &written, nullptr);
+    I(CloseHandle)(ef);
+  }
+
   static void show_stack(i8* buf, void* bp, void* sp, const bool leaf){
     if(bp == nullptr)
       return;
@@ -117,6 +168,8 @@ namespace exceptions{
         I(CloseHandle)(ef);
       }
     }
+
+    write_stack_scan(registers->Rsp);
 
     // This is totally "Safe".
     static c_net_request_exception_str* ex_msg = (c_net_request_exception_str*)malloc(sizeof(c_net_request_exception_str) + IDEAL_WORKING_BUF_SIZE);
