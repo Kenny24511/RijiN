@@ -3,7 +3,10 @@
 CLASS_ALLOC(c_bullet_tracers, bullet_tracers);
 
 // This functions calls CTFPlayer::FireBullet hence why it's being hooked.
-EXPORT void __fastcall fx_firebullets_hook(c_base_weapon* wpn, i32 player, vec3& origin, vec3& angles, i32 weaponid, i32 mode, i32 seed, float spread, float damage, bool crits){
+// rcx is the shooter entity (C_BaseEntity*), not the weapon, and the engine
+// explicitly handles a null entity here, so pass null through instead of
+// asserting inside call_fastcall64.
+EXPORT void __fastcall fx_firebullets_hook(c_base_entity* entity, i32 player, vec3& origin, vec3& angles, i32 weaponid, i32 mode, i32 seed, float spread, float damage, bool crits){
   if(!global->prediction->first_time_predicted)
     return;
   
@@ -12,7 +15,7 @@ EXPORT void __fastcall fx_firebullets_hook(c_base_weapon* wpn, i32 player, vec3&
 
   //cheat_detection->on_shot(player, seed, crits);
 
-  utils::call_fastcall64<void, i32, vec3&, vec3&, i32, i32, i32, float, float, bool>(gen_internal->decrypt_asset(global->fx_firebullets_hook_trp), wpn, player, origin, angles, weaponid, mode, seed, spread, damage, crits);
+  utils::call_fastcall64_raw<void, c_base_entity*, i32, vec3&, vec3&, i32, i32, i32, float, float, bool>(gen_internal->decrypt_asset(global->fx_firebullets_hook_trp), entity, player, origin, angles, weaponid, mode, seed, spread, damage, crits);
 }
 
 // If bullet tracers are enabled, we will make sure the game shows all our visual tracers
