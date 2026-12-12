@@ -48,7 +48,6 @@ bool setup(void* device){
     global->ctfplayer_createplayergibs_hook_trp                     = GET_PKG("ctfplayer_createplayergibs_hook");
     global->base_animating_setupbones_hook_trp                      = GET_PKG("base_animating_setupbones_hook");
     global->set_dormant_hook_trp                                    = GET_PKG("set_dormant_hook");
-    global->get_outer_abs_velocity_hook_trp                         = GET_PKG("get_outer_abs_velocity_hook");
     global->hud_chatline_insert_and_colorize_text_hook_trp          = GET_PKG("hud_chatline_insert_and_colorize_text_hook");
  
     global->calc_is_attack_critical_hook_trp                        = GET_PKG("calc_is_attack_critical_hook");

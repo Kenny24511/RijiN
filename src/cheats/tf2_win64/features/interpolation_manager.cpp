@@ -10,8 +10,15 @@ EXPORT void __fastcall cbaseentity_estimateabsvelocity_hook(c_base_entity* entit
   utils::call_fastcall64<void>(global->baseentity_calculate_abs_velocity_addr, entity); // Can be old, so we need to update it.
 
   // For it to use the GetAbsVelocity since this is also called on non players.
-  // This does not fix the tr_walkway issue, that's not the purpose of this.
   *out_vel = *(vec3*)((uptr)entity + (uptr)0x1D8);
+
+  // On tr_walkway, force moving enemy players to stand still. This used to be a
+  // separate hook on the same function, so it was silently dropped as a duplicate.
+  if(global->current_map_hash == HASH("maps/tr_walkway_rc2.bsp") || global->current_map_hash == HASH("maps/tr_walkway_rc.bsp")){
+    c_base_player* player = entity->get_player();
+    if(player != nullptr && player != global->localplayer && player->team() != 2 && (player->entity_flags() & FL_ONGROUND))
+      *out_vel = vec3();
+  }
 }
 
 EXPORT i32 __fastcall cbaseentity_baseinterpolatepart1_hook(c_base_entity* rcx, float* current_time, vec3* old_origin, vec3* old_angles, vec3* old_vel, i32* no_more_changes){

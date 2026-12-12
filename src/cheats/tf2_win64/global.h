@@ -407,7 +407,6 @@ public:
   void*                     ctfplayer_createplayergibs_hook_trp                   = nullptr;
   void*                     base_animating_setupbones_hook_trp                    = nullptr;
   void*                     set_dormant_hook_trp                                  = nullptr;
-  void*                     get_outer_abs_velocity_hook_trp                       = nullptr;
   void*                     hud_chatline_insert_and_colorize_text_hook_trp        = nullptr;
   void*                     calc_is_attack_critical_hook_trp                      = nullptr;
   void*                     minigun_weapon_sound_update_hook_trp                  = nullptr;

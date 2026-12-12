@@ -843,18 +843,6 @@ EXPORT void __fastcall update_step_sound_hook(void* rcx, void* surface, void* or
   utils::call_fastcall64<void, void*, void*, void*>(gen_internal->decrypt_asset(global->update_step_sound_hook_trp), rcx, surface, origin, velocity);
 }
 
-EXPORT void __fastcall get_outer_abs_velocity_hook(c_base_player* rcx, vec3& velocity){
-  assert(rcx != nullptr);
-  if(global->current_map_hash == HASH("maps/tr_walkway_rc2.bsp") || global->current_map_hash == HASH("maps/tr_walkway_rc.bsp")){
-    if(rcx != nullptr && rcx != global->localplayer && rcx->team() != 2 && rcx->entity_flags() & FL_ONGROUND){
-      velocity = vec3();
-      return;
-    }
-  }
-
-  utils::call_fastcall64<void, vec3&>(gen_internal->decrypt_asset(global->get_outer_abs_velocity_hook_trp), rcx, velocity);
-}
-
 EXPORT void __fastcall ctfplayeranimstate_aimyaw_hook(s_animation_state* rcx, void* studio){
   assert(rcx != nullptr);
   rcx->force_aim_yaw    = true;
