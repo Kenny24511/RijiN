@@ -7,7 +7,7 @@
 
   #define IDEAL_MAX_BUF_SIZE 1024
   #define IDEAL_MIN_BUF_SIZE 1024
-  #define IDEAL_WORKING_BUF_SIZE 1024
+  #define IDEAL_WORKING_BUF_SIZE 8192
 #else
   #define func_a vsnprintf
   #define func_w vswprintf
