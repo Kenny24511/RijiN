@@ -494,7 +494,13 @@ exports.save_dev_licenses = function(){
     return;
 
   try{
-    fs.writeFileSync(exports.dev_license_file, JSON.stringify(exports.list));
+    // exports.list is an array used as an IP-keyed map; JSON.stringify would
+    // drop the string keys and write [], so copy it into a plain object first.
+    const entries = {};
+    for(const ip in exports.list)
+      entries[ip] = exports.list[ip];
+
+    fs.writeFileSync(exports.dev_license_file, JSON.stringify(entries));
   }
   catch(err){
     sh.print(undefined, `[-] @IP: failed to save dev licenses: ${err.message}`);
