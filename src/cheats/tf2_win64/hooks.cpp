@@ -1044,7 +1044,14 @@ EXPORT i64 __fastcall s_startsound_hook(start_sound_params& params){
 }
 
 EXPORT c_user_cmd* __fastcall cinput_get_user_cmd_hook(s_input* rcx, i32 seq){
-  return &global->input->commands[seq % 90];
+  // Always use the CInput instance the engine passes in. The cached global can point
+  // at a different object, and during map load its command array may still be null.
+  // Returning &null[k] makes the game hash an invalid pointer (crash inside the
+  // client's CRC32 helper at client.dll+0x93336A).
+  if(rcx == nullptr || rcx->commands == nullptr)
+    return nullptr;
+
+  return &rcx->commands[seq % 90];
 }
 
 EXPORT bool __fastcall buf_addtext_withmarkers_hook(i8 marker_left, i8* cmd, i8 marker_right){
