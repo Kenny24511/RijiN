@@ -300,6 +300,103 @@ bool c_inject::fix_page_permissions(c_net_receive_cheat* output_data){
   return true;
 }
 
+static bool validate_hook_target(c_inject* inject, u64 module_address, u64 target){
+  if(inject->x86mode || module_address == 0 || target == 0)
+    return true;
+
+  // The target can be outside the module when a signature follows an existing detour.
+  // In that case we don't know which module owns it, so leave the check to the duplicate scan.
+  if(target < module_address)
+    return true;
+
+  u64 rva = target - module_address;
+  if(rva > 0xFFFFFFFF)
+    return true;
+
+  u32 lfanew = 0;
+  if(!inject->read_memory((void*)(module_address + 0x3C), &lfanew, sizeof(lfanew)))
+    return true;
+
+  u64 nt = module_address + lfanew;
+  u16 magic = 0;
+  if(!inject->read_memory((void*)(nt + 24), &magic, sizeof(magic)))
+    return true;
+
+  bool pe32plus = magic == 0x20B;
+  u32 size_of_image = 0;
+  if(!inject->read_memory((void*)(nt + 24 + 56), &size_of_image, sizeof(size_of_image)))
+    return true;
+
+  if(size_of_image != 0 && rva >= size_of_image)
+    return true;
+
+  // Exception directory (IMAGE_DIRECTORY_ENTRY_EXCEPTION) holds the .pdata array.
+  u64 data_directories = nt + 24 + (pe32plus ? 112 : 96);
+  u32 pdata_rva = 0;
+  u32 pdata_size = 0;
+  if(!inject->read_memory((void*)(data_directories + 3 * 8), &pdata_rva, sizeof(pdata_rva)))
+    return true;
+  if(!inject->read_memory((void*)(data_directories + 3 * 8 + 4), &pdata_size, sizeof(pdata_size)))
+    return true;
+  if(pdata_rva == 0 || pdata_size < 12)
+    return true;
+
+  // Must be a multiple of the 12-byte RUNTIME_FUNCTION size, otherwise entries
+  // straddle chunk boundaries and the scan becomes misaligned.
+  const u32 chunk_size = 0x3000;
+  u8* chunk = (u8*)I(malloc)(chunk_size);
+  if(chunk == nullptr)
+    return true;
+
+  bool is_function_start = false;
+  bool is_mid_function    = false;
+  u32  mid_begin          = 0;
+  u32  mid_end            = 0;
+
+  for(u32 offset = 0; offset < pdata_size; offset += chunk_size){
+    u32 len = pdata_size - offset;
+    if(len > chunk_size)
+      len = chunk_size;
+
+    if(!inject->read_memory((void*)(module_address + pdata_rva + offset), chunk, len))
+      break;
+
+    for(u32 i = 0; i + 12 <= len; i += 12){
+      u32 begin = *(u32*)(chunk + i);
+      u32 end   = *(u32*)(chunk + i + 4);
+      if(begin == 0 || end <= begin)
+        continue;
+
+      if(rva == begin){
+        is_function_start = true;
+        break;
+      }
+
+      if(rva > begin && rva < end){
+        is_mid_function = true;
+        mid_begin       = begin;
+        mid_end         = end;
+      }
+    }
+
+    if(is_function_start)
+      break;
+  }
+
+  I(free)(chunk);
+
+  // A target outside every .pdata range is a leaf function (MSVC doesn't emit
+  // unwind info when there is nothing to unwind), so allow it. Only reject a
+  // target that we positively know is inside the middle of a known function.
+  if(is_mid_function && !is_function_start){
+    DBG("[-] hook validation: target 0x%p is inside function 0x%p-0x%p (module 0x%p, rva 0x%X)\n",
+        (void*)target, (void*)(module_address + mid_begin), (void*)(module_address + mid_end), (void*)module_address, (u32)rva);
+    return false;
+  }
+
+  return true;
+}
+
 bool c_inject::short_hook(c_procedure_base* pb, s_gen_pkg* pkg){
   if(pb == nullptr || pkg == nullptr || x86mode || pb->target_module_hash == HASH("d3d9.dll"))
     return false;
@@ -457,7 +554,30 @@ CFLAG_O0 bool c_inject::add_hook(c_procedure_base* pb, u64 module_address, u32 t
     DBG("[+] c_inject::add_hook done %p\n", new_pkg.ptr);
   }
 
-  return input->add_pkg(new_pkg) != nullptr;
+  if(!validate_hook_target(this, module_address, new_pkg.ptr)){
+    DBG("[-] c_inject::add_hook rejected target %p (hash %p)\n", (void*)new_pkg.ptr, (void*)target_func_hash);
+    return false;
+  }
+
+  // Two hooks at the same address overwrite each other in the generated payload;
+  // only the last one ever runs. Reject the duplicate instead of silently losing a feature.
+  static u64 hooked_targets[GEN_MAX_HOOKS] = {};
+  static u32 hooked_target_count = 0;
+
+  for(u32 i = 0; i < hooked_target_count; i++){
+    if(hooked_targets[i] == new_pkg.ptr){
+      DBG("[-] c_inject::add_hook duplicate target %p (hash %p) is already hooked\n", (void*)new_pkg.ptr, (void*)target_func_hash);
+      return false;
+    }
+  }
+
+  if(input->add_pkg(new_pkg) == nullptr)
+    return false;
+
+  if(hooked_target_count < GEN_MAX_HOOKS)
+    hooked_targets[hooked_target_count++] = new_pkg.ptr;
+
+  return true;
 }
 
 bool c_inject::wait_for_cheat_to_execute(u64 loaded_ptr){
