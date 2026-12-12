@@ -667,7 +667,9 @@ public:
       add_hook(HASH("achievementmgr_checkachievementenabled_hook"), SIG("\x40\x53\x48\x83\xEC\x00\x48\x8B\x05\x00\x00\x00\x00\x48\x8B\xD9\x48\x8B\x48\x00\x48\x85\xC9\x0F\x84"), false);
 
       // Search for "FX_FireBullets: weapon alias for ID %i not found\n" and sig the function it is in.
-      add_hook(HASH("fx_firebullets_hook"), SIG("\x48\x89\x4C\x24\x00\x55\x53\x56\x57\x48\x8D\xAC\x24\x00\x00\x00\x00\xB8\x00\x00\x00\x00\xE8\x00\x00\x00\x00\x48\x2B\xE0\x8B\x91"), false);
+      // The old generic stack-probe prologue also matched C_TFRagdoll::Create (0x4D7D70),
+      // so both hooks overwrote each other at the same address.
+      add_hook(HASH("fx_firebullets_hook"), SIG("\x48\x89\x5C\x24\x10\x48\x89\x74\x24\x18\x4C\x89\x4C\x24\x20\x55\x41\x54\x41\x55\x41\x56\x41\x57\x48\x8D\xAC\x24\x60\xFF\xFF\xFF\x48\x81\xEC\xA0\x01\x00\x00"), false);
 
       // search for "Bad field type\n" and look for switch statement execution 5:
       //  v23 = sub_1027CD00(v12, v13, v11);
