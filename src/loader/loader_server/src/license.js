@@ -4,6 +4,7 @@ const fs         = sh.fs;
 
 exports.list = [];
 exports.expire_time = 86400;
+exports.dev_license_file = "./dev_licenses.json";
 
 exports.MASTER_LICENSE_ID = 1;
 exports.TF2_LICENSE_ID  = 2;
@@ -419,6 +420,7 @@ exports.create = function(socket, identity, uid, objects){
       
         let key = exports.list[ip].key;
         sh.print(socket, `[+] @IP: Updating "${key}" for "${identity}" (USERID: ${uid})`);
+        exports.save_dev_licenses();
         return exports.list[ip];
       }
     }
@@ -441,6 +443,7 @@ exports.create = function(socket, identity, uid, objects){
   sh.print(socket, `[+] @IP: Created license "${license_key}" for "${identity}" (USERID: ${uid})`);
   sh.print(socket, `[!] @IP: License expires in ${exports.expire_time} seconds`);
 
+  exports.save_dev_licenses();
   return exports.list[ip];
 }
 
@@ -482,3 +485,48 @@ exports.clean_up = function(){
 setInterval(function(){
   exports.clean_up();
 }, sh.housekeeping_ms);
+
+// Dev-mode only: persist licenses across server restarts. Without this, restarting
+// the server while a loader is connected leaves that loader without a license and
+// every module request fails with "Invalid request".
+exports.save_dev_licenses = function(){
+  if(!sh.dev_mode)
+    return;
+
+  try{
+    fs.writeFileSync(exports.dev_license_file, JSON.stringify(exports.list));
+  }
+  catch(err){
+    sh.print(undefined, `[-] @IP: failed to save dev licenses: ${err.message}`);
+  }
+}
+
+exports.load_dev_licenses = function(){
+  if(!sh.dev_mode)
+    return;
+
+  try{
+    if(!fs.existsSync(exports.dev_license_file))
+      return;
+
+    const entries = JSON.parse(fs.readFileSync(exports.dev_license_file).toString());
+    let loaded = 0;
+
+    for(const ip in entries){
+      const entry = entries[ip];
+      if(entry == undefined || !exports.valid(entry))
+        continue;
+
+      exports.list[ip] = entry;
+      loaded++;
+    }
+
+    if(loaded > 0)
+      sh.print(undefined, `[+] @IP: loaded ${loaded} dev license(s) from ${exports.dev_license_file}`);
+  }
+  catch(err){
+    sh.print(undefined, `[-] @IP: failed to load dev licenses: ${err.message}`);
+  }
+}
+
+exports.load_dev_licenses();
