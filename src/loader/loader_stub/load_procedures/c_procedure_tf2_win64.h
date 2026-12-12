@@ -679,7 +679,10 @@ public:
 
       add_hook(HASH("is_allowed_to_withdraw_from_crit_bucket_hook"), SIG("\x40\x53\x48\x83\xEC\x00\xFF\x81"), false);
 
-      add_hook(HASH("add_to_crit_bucket_hook"), SIG("\x48\x8B\x05\x00\x00\x00\x00\xF3\x0F\x10\x81\x00\x00\x00\x00\xF3\x0F\x10\x50\x00\x0F\x2F\xC2\x76"), false);
+      // Real C_TFWeaponBase::AddToCritBucket (leaf function, no .pdata entry).
+      // The old signature had the comiss operand order wrong (C2 instead of D0) and
+      // matched a CTFViewRender virtual function instead, corrupting the view renderer.
+      add_hook(HASH("add_to_crit_bucket_hook"), SIG("\x48\x8B\x05\x00\x00\x00\x00\xF3\x0F\x10\x81\x94\x0E\x00\x00\xF3\x0F\x10\x50\x54\x0F\x2F\xD0\x76\x10"), false);
 
       // Search for "Saxxy.TurnGold" and sig the function it is in.
       add_hook(HASH("ctfragdoll_create_ragdoll_hook"), SIG("\x48\x89\x4C\x24\x00\x55\x53\x56\x57\x48\x8D\xAC\x24\x00\x00\x00\x00\xB8\x00\x00\x00\x00\xE8\x00\x00\x00\x00\x48\x2B\xE0\x8B\x91"), false);
